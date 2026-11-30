@@ -20,6 +20,8 @@ import Cobros from './pages/staff/Cobros.jsx'
 import Cuenta from './pages/staff/Cuenta.jsx'
 import Prestaciones from './pages/staff/Prestaciones.jsx'
 import Comprobante from './pages/Comprobante.jsx'
+import Ficha from './pages/staff/Ficha.jsx'
+import Accesos from './pages/staff/Accesos.jsx'
 
 function RequireRole({ roles, children }) {
   const user = useUser()
@@ -56,6 +58,8 @@ export default function App() {
           <Route index element={<Inicio />} />
           <Route path="solicitudes" element={<RequireRole roles={['recepcion', 'direccion']}><Solicitudes /></RequireRole>} />
           <Route path="pacientes" element={<Pacientes />} />
+          <Route path="pacientes/:id" element={<RequireRole roles={['direccion', 'profesional']}><Ficha /></RequireRole>} />
+          <Route path="accesos" element={<RequireRole roles={['direccion']}><Accesos /></RequireRole>} />
           <Route path="agenda" element={<Agenda />} />
           <Route path="cobros" element={<RequireRole roles={['recepcion', 'direccion']}><Cobros /></RequireRole>} />
           <Route path="cuenta/:patientId" element={<RequireRole roles={['recepcion', 'direccion']}><Cuenta /></RequireRole>} />

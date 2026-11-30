@@ -11,6 +11,7 @@ import { clean, invalid, find, snapshot, bookAppointment } from './booking.js'
 import { agendaHandlers } from './handlers.agenda.js'
 import { billingHandlers } from './handlers.billing.js'
 import { catalogHandlers } from './handlers.catalog.js'
+import { clinicalHandlers } from './handlers.clinical.js'
 
 export { bookAppointment }
 
@@ -144,6 +145,7 @@ export const handlers = {
   ...agendaHandlers,
   ...billingHandlers,
   ...catalogHandlers,
+  ...clinicalHandlers,
 }
 
 function transitionRequest(req, to, ctx, reason = null) {

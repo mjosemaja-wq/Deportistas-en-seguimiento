@@ -13,8 +13,8 @@ Sistema para que un consultorio de nutrición deportiva reciba consultas, dé tu
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Modelo de datos, motor de reglas, base con comandos y semilla completa. Inicio público (cuatro prestaciones, primera consulta, modalidades, reintegro, «Solicitar consulta» sin scroll), solicitud en 3 pasos con celular de 10 dígitos, ingreso por rol, bandeja de solicitudes con vencidas, alta de paciente con primera consulta, listado de pacientes y portal (próximo turno, seña, saldo) | Hecha |
-| 2 | Agenda diaria y semanal por profesional y consultorio con bloqueos y reprogramación; cancelación con aviso de cargo, ausencias y seña; cobros con recibo, comprobante y anulación; cuenta del paciente con WhatsApp y `.ics`; ABM de prestaciones (precio con vigencia) y consultorios | **Lista para revisar** |
-| 3 | Ficha con línea de tiempo; historia por secciones con versiones y notas internas; mediciones (pliegues, perímetros, diámetros, bioimpedancia) con rangos, derivados, comparación y corrección versionada; planes con energía y g/kg; seguimiento online; interconsultas y registro de aperturas; portal «Mi seguimiento» completo | Pendiente |
+| 2 | Agenda diaria y semanal por profesional y consultorio con bloqueos y reprogramación; cancelación con aviso de cargo, ausencias y seña; cobros con recibo, comprobante y anulación; cuenta del paciente con WhatsApp y `.ics`; ABM de prestaciones (precio con vigencia) y consultorios | Hecha |
+| 3 | Ficha con línea de tiempo; historia por secciones con versiones y notas internas; mediciones (pliegues, perímetros, diámetros, bioimpedancia) con rangos, derivados, comparación y corrección versionada; planes con energía y g/kg; seguimiento online; interconsultas y registro de aperturas; portal «Mi seguimiento» completo | **Lista para revisar** |
 | 4 | Informes con filtro y CSV (ocupación, prestaciones, ingresos, ausentismo, respuesta, sin medición); configuración de personal y reglas; auditoría; propuestas, ajustes y cierre; archivos SQL de referencia; especificación de dominio y README final | Pendiente |
 
 ## Cuentas de prueba
@@ -69,6 +69,25 @@ npm run build    # genera dist/
 
 - Ausente o cancelación con menos de 24 h: cargo = 50 % del precio congelado del turno, redondeado al peso.
 - Ausencias seguidas = cantidad de turnos cerrados (Atendido o Ausente) al final del historial que son Ausente. Se calcula siempre desde los turnos, sin contadores. Con 2 o más, los turnos reservados a futuro quedan marcados «exige seña» y no se pueden confirmar hasta registrar la seña (50 %, con recibo).
+
+## Recorrido de la fase 3
+
+1. **Profesional** (`camila@demo.ar`) → Pacientes → **Tomás Herrera**. Abrir la ficha queda registrado (usuario y hora) en la base.
+2. **Mediciones**: última medición con números grandes y diferencia contra la anterior, gráficos de evolución (peso, % de grasa, suma de 6 pliegues; un gráfico por medida, con tooltip y vista de tabla). «Nueva medición» con pliegues, perímetros, diámetros o bioimpedancia, con validación de rangos.
+3. **Caso de dominio**: «Corregir» la última medición, cambiar el peso (ej. de 87,1 a 78,1 kg) y escribir el motivo. Queda la versión 1 identificada como «corregida» con su valor original y la versión 2 vigente con los derivados recalculados. El plan publicado y los cobros no cambian.
+4. **Resumen → Período de temporada**: pasar a Competencia. El plan vigente queda «A revisar»; el portal lo sigue mostrando con un aviso. En **Planes** se arma un borrador (energía, g/kg de proteína y carbohidratos, plantilla de comidas) y al publicarlo la versión anterior pasa a Histórico.
+5. **Historia**: secciones clínica, alimentaria, deportiva y entrenamiento; cada guardado es una versión nueva. **Notas internas**: nunca llegan al portal.
+6. **Interconsultas**: compartir la ficha con la dirección por 7 días. **Dirección** (`direccion@demo.ar`) la abre y en **Registro de accesos** aparece la apertura vía «Interconsulta». Con `julieta@demo.ar` la ficha de Tomás no abre (no asignado).
+7. **Seguimiento online** (ej. Lautaro Giménez, paciente online de dirección): registrar la videollamada con el enlace pegado a mano, descargar y registrar el envío del plan, y notas remotas con fecha.
+8. **Portal** (`tomas@demo.ar`): plan vigente (con aviso si está «A revisar»), diferencias con la medición anterior, gráficos de evolución, descarga del plan y seguimiento online.
+
+### Medición versionada sin prescripción automática
+
+Cada medición guarda fecha de toma, unidades (kg, cm, mm, %), autor y valores cargados; los derivados se calculan en la base al guardar. Una corrección **no edita** la fila: crea una versión nueva con el mismo `groupId`, `supersedes` apuntando a la anterior y el motivo, y marca la anterior como `corregida` con `supersededBy`. Todo ocurre en una sola transacción con su evento (estado anterior y nuevo). El sistema no recomienda nada ni modifica planes o cobros: si el profesional quiere ajustar el plan, publica una versión nueva a mano. Si la corrección parte de una versión que ya no es la vigente, se rechaza sin escribir nada.
+
+### Vencimiento de una interconsulta
+
+`expiresAt = momento de creación + 7 días` (configurable en `CONFIG.shareDays`). La lectura vale mientras `ahora < expiresAt` y no fue revocada; se verifica en la base en cada apertura (`chart.open`) y en cada consulta de la ficha. La interconsulta da solo lectura: cualquier escritura clínica devuelve `READ_ONLY`.
 
 ## Arquitectura
 
@@ -171,7 +190,9 @@ Se genera en la primera carga, alrededor de esa fecha, y es determinista. Incluy
 
 ## Pruebas
 
-`npm test` corre 53 pruebas con reloj fijo (resultado observado: 53 aprobadas):
+`npm test` corre 65 pruebas con reloj fijo (resultado observado: 65 aprobadas):
+
+- Clínica (`src/db/clinical.test.js`): fixture aislada del caso de dominio (87,0 → 78,0 kg: ambas versiones identificadas, derivados recalculados, plan, cobros y notas sin cambios, evento con antes/después y motivo); corrección sobre versión ya corregida rechazada sin escrituras; portal con solo la versión vigente; rangos y certificación; caso de aceptación del plan «A revisar» → publicación → histórico; rollback al publicar; historia versionada con revisión desactualizada; apertura de ficha registrada solo si hay acceso (dos profesionales: uno no abre la ficha del paciente del otro); interconsulta de lectura que vence a los 7 días; dirección por interconsulta registrada; paciente sin acceso a fichas, turnos, mediciones ni notas de otro; reasignación solo por dirección.
 
 - Agenda y cobros (`src/db/agenda.test.js`): superposición, bloqueos, certificación, seña obligatoria del caso de aceptación con recibo 0046, cancelación con y sin cargo, cancelación desde el portal solo de turnos propios, dos ausencias con cargos y seña exigida, reprogramación que libera el bloque y conserva el precio, aumento futuro sin efecto en turnos agendados, rollback de la seña ante error intermedio, recibos correlativos, cobro que no supera lo pendiente, anulación idempotente que corrige el saldo, cuenta invisible para otro paciente, validaciones del catálogo y permisos de dirección, formato `.ics`.
 

@@ -300,7 +300,10 @@ export function buildSeed(anchorMs) {
     b.perimeters.cintura = Math.round((b.perimeters.cintura - rnd() * 1.2 + 0.3) * 10) / 10
     b.bioFatPct = Math.round((b.bioFatPct - rnd() * 0.8 + 0.2) * 10) / 10
     const values = { weightKg: b.weightKg, heightCm: b.heightCm, perimeters: { ...b.perimeters } }
-    if (protocol === 'pliegues') values.skinfolds = { ...b.skinfolds }
+    if (protocol === 'pliegues') {
+      values.skinfolds = { ...b.skinfolds }
+      values.diameters = { humero: Math.round((6 + (b.heightCm - 155) / 40) * 10) / 10, femur: Math.round((8.6 + (b.heightCm - 155) / 30) * 10) / 10, muneca: Math.round((5 + (b.heightCm - 155) / 60) * 10) / 10 }
+    }
     if (protocol === 'bioimpedancia') values.bioFatPct = b.bioFatPct
     const m = {
       id: `med-${pad(k + 1, 3)}`, groupId: `med-${pad(k + 1, 3)}`, version: 1, status: 'vigente', supersedes: null, supersededBy: null,
@@ -320,12 +323,11 @@ export function buildSeed(anchorMs) {
     return {
       id: `his-${pad(k + 1, 3)}`, patientId: p.id, version: 1, status: 'vigente', authorId: proUser[a.professionalId], createdAt: at(new Date(a.start).getTime() + 40 * MIN),
       content: {
-        motivo: p.objective,
-        antecedentes: p.kind === 'cli' ? (p.objective.includes('hipotiroidismo') ? 'Hipotiroidismo en tratamiento (dato de ejemplo).' : p.objective.includes('diabetes') ? 'Diabetes tipo 2 (dato de ejemplo).' : p.objective.includes('hipertensión') ? 'Hipertensión arterial (dato de ejemplo).' : 'Sobrepeso (dato de ejemplo).') : 'Sin antecedentes relevantes (dato de ejemplo).',
-        medicacion: p.kind === 'cli' ? 'Según indicación de su médico de cabecera.' : 'No refiere.',
-        alergias: k % 7 === 3 ? 'Intolerancia a la lactosa (ejemplo).' : 'No refiere.',
-        entrenamiento: p.sport === 'Caminata' || p.kind === 'cli' ? '3 sesiones semanales de actividad moderada.' : `${p.sport}: 5 a 6 sesiones semanales.`,
-        habitos: 'Desayuna en casa, almuerza en el trabajo o la facultad.',
+        clinica: `${p.kind === 'cli' ? (p.objective.includes('hipotiroidismo') ? 'Hipotiroidismo en tratamiento.' : p.objective.includes('diabetes') ? 'Diabetes tipo 2.' : p.objective.includes('hipertensión') ? 'Hipertensión arterial.' : 'Sobrepeso.') : 'Sin antecedentes relevantes.'} ` +
+          `Medicación: ${p.kind === 'cli' ? 'según indicación de su médico de cabecera' : 'no refiere'}. Alergias: ${k % 7 === 3 ? 'intolerancia a la lactosa' : 'no refiere'}. (Datos de ejemplo.)`,
+        alimentaria: 'Desayuna en casa, almuerza en el trabajo o la facultad. Cena tarde los días de entrenamiento. Hidratación irregular.',
+        deportiva: `${p.sport}. Objetivo: ${p.objective}.${p.season ? ` Período actual: ${p.season}.` : ''}`,
+        entrenamiento: p.sport === 'Caminata' || p.kind === 'cli' ? '3 sesiones semanales de actividad moderada, 45 minutos.' : `${p.sport}: 5 a 6 sesiones semanales, 1 de fuerza en gimnasio.`,
       },
       rev: 1,
     }
@@ -344,11 +346,18 @@ export function buildSeed(anchorMs) {
     title: p.season ? `Plan ${({ pretemporada: 'de pretemporada', competencia: 'de competencia', transicion: 'de transición' })[p.season]} · ${p.sport}` : `Plan alimentario · ${p.objective}`,
     season: p.season,
     patientMessage: 'Este plan lo armamos juntos para tu objetivo. Cualquier duda, escribinos.',
-    sections: [
-      { title: 'Distribución diaria', items: ['Desayuno con lácteo o bebida vegetal fortificada, fruta y cereal.', 'Almuerzo y cena: mitad del plato verduras, un cuarto proteína, un cuarto cereal o legumbre.', 'Dos colaciones según los horarios de entrenamiento.'] },
-      { title: 'Entrenamiento', items: ['Antes: comida liviana 2 a 3 horas antes.', 'Después: recuperación con carbohidratos y proteína dentro de las 2 horas.'] },
-      { title: 'Hidratación', items: ['Agua durante el día y en cada sesión. Ajustamos cantidades en el control.'] },
+    // Valores de ejemplo que decide el profesional (el sistema no los calcula).
+    kcal: p.kind === 'cli' ? 1700 + version * 50 : 2400 + ((pl * 70) % 900),
+    proteinGkg: p.kind === 'cli' ? 1.2 : [1.6, 1.8, 2.0][pl % 3],
+    choGkg: p.kind === 'cli' ? 3 : [5, 6, 7][pl % 3],
+    meals: [
+      { name: 'Desayuno', time: '07:30', description: 'Lácteo o bebida vegetal fortificada, fruta y cereal integral.' },
+      { name: 'Almuerzo', time: '13:00', description: 'Mitad del plato verduras, un cuarto proteína, un cuarto cereal o legumbre.' },
+      { name: 'Antes de entrenar', time: '17:00', description: 'Colación liviana 2 a 3 horas antes: fruta y pan o tostadas.' },
+      { name: 'Después de entrenar', time: '20:00', description: 'Recuperación con carbohidratos y proteína dentro de las 2 horas.' },
+      { name: 'Cena', time: '21:30', description: 'Verduras, proteína y una porción de cereal según la sesión del día.' },
     ],
+    sections: null,
     authorId: proUser[p.professionalId], createdAt: at(createdMs), publishedAt: publishedMs ? at(publishedMs) : null, archivedAt: null, reviewReason: null, rev: 1,
   })
   const withSecond = []
@@ -413,6 +422,19 @@ export function buildSeed(anchorMs) {
     { id: 'acc-003', patientId: 'pac-01', userId: 'u-pro1', at: at(anchorMs - 7 * DAY), via: 'asignado', shareId: null },
   ]
 
+  /* ── Seguimiento online de los pacientes que se atienden a distancia ── */
+  const followups = []
+  for (const p of patients.filter((x) => x.onlineOnly)) {
+    const past = appointments.filter((a) => a.patientId === p.id && a.status === 'Atendido')
+    past.forEach((a, k) => {
+      const t = new Date(a.start).getTime()
+      followups.push({ id: `seg-${pad(followups.length + 1, 3)}`, patientId: p.id, kind: 'videollamada', date: at(t), text: k === 0 ? 'Primera consulta por videollamada. Peso y talla autorreportados.' : 'Control por videollamada.',
+        link: a.videoLink, appointmentId: a.id, planId: null, authorId: proUser[a.professionalId], createdAt: at(t + 40 * MIN) })
+      if (k === 0) followups.push({ id: `seg-${pad(followups.length + 1, 3)}`, patientId: p.id, kind: 'plan_enviado', date: at(t + 2 * DAY), text: 'Se envió el plan para descargar desde el portal.', link: null, appointmentId: null, planId: null, authorId: proUser[a.professionalId], createdAt: at(t + 2 * DAY) })
+      followups.push({ id: `seg-${pad(followups.length + 1, 3)}`, patientId: p.id, kind: 'nota', date: at(t + 7 * DAY), text: 'Seguimiento remoto: cuenta que sostiene el desayuno y la hidratación en las salidas largas.', link: null, appointmentId: null, planId: null, authorId: proUser[a.professionalId], createdAt: at(t + 7 * DAY) })
+    })
+  }
+
   /* ── Comandos de antecedentes (5 aplicados + 1 rechazado) y sus eventos ── */
   const c0 = new Date(appointments.find((a) => a.patientId === tomas.id).bookedAt).getTime() - DAY
   const tomasSteps = [
@@ -462,6 +484,6 @@ export function buildSeed(anchorMs) {
     users, professionals: PROFESSIONALS, rooms: ROOMS, services: SERVICES.map((s) => ({ ...s, active: true, rev: 1 })), prices, blocks,
     patients: patients.map(({ kind, ...p }) => p),
     requests, appointments, movements, measurements, history, notes, plans,
-    shares, accessLog, commands, events, proposals, closures,
+    shares, accessLog, commands, events, proposals, closures, followups,
   }
 }

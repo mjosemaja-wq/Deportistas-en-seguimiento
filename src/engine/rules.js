@@ -263,7 +263,7 @@ export function deriveMeasurement(m) {
   const v = m.values || {}
   if (v.weightKg && v.heightCm) d.bmi = round(v.weightKg / (v.heightCm / 100) ** 2, 1)
   const s = v.skinfolds || {}
-  const six = ['triceps', 'subescapular', 'supraespinal', 'abdominal', 'muslo', 'pantorrilla']
+  const six = SKINFOLDS
   if (m.protocol === 'pliegues' && six.every((k) => typeof s[k] === 'number')) {
     d.sum6 = round(six.reduce((acc, k) => acc + s[k], 0), 1)
     d.fatPct = round(5.783 + 0.153 * (s.triceps + s.subescapular + s.supraespinal + s.abdominal), 1)
@@ -276,6 +276,38 @@ export function deriveMeasurement(m) {
   const p = v.perimeters || {}
   if (p.cintura && p.cadera) d.whr = round(p.cintura / p.cadera, 2)
   return d
+}
+
+/** Rangos válidos (datos plausibles de un adulto). Fuera de rango se rechaza: suele ser un error de carga o de unidad. */
+export const MEASUREMENT_RANGES = {
+  weightKg: [30, 200, 'kg', 'Peso'],
+  heightCm: [120, 220, 'cm', 'Talla'],
+  skinfold: [2, 60, 'mm', 'Pliegue'],
+  perimeter: [15, 200, 'cm', 'Perímetro'],
+  diameter: [3, 15, 'cm', 'Diámetro'],
+  bioFatPct: [3, 60, '%', '% de grasa'],
+}
+export const SKINFOLDS = ['triceps', 'subescapular', 'supraespinal', 'abdominal', 'muslo', 'pantorrilla']
+export const PERIMETERS = ['cintura', 'cadera', 'brazo', 'muslo', 'pantorrilla']
+export const DIAMETERS = ['humero', 'femur', 'muneca']
+
+/** Valida una medición cargada a mano. Devuelve { campo: mensaje } (vacío si está bien). */
+export function validateMeasurement(m) {
+  const f = {}
+  const v = m.values || {}
+  const check = (key, value, rangeKey, label) => {
+    const [min, max, unit, name] = MEASUREMENT_RANGES[rangeKey]
+    if (typeof value !== 'number' || !Number.isFinite(value)) { f[key] = `Falta ${label || name.toLowerCase()}.`; return }
+    if (value < min || value > max) f[key] = `${label || name}: ${value} ${unit} está fuera del rango esperado (${min} a ${max} ${unit}). Revisá el valor y la unidad.`
+  }
+  if (!['pliegues', 'bioimpedancia', 'basica'].includes(m.protocol)) f.protocol = 'Elegí el protocolo.'
+  check('weightKg', v.weightKg, 'weightKg')
+  check('heightCm', v.heightCm, 'heightCm')
+  if (m.protocol === 'pliegues') for (const k of SKINFOLDS) check(`skinfolds.${k}`, v.skinfolds?.[k], 'skinfold', `Pliegue ${k}`)
+  if (m.protocol === 'bioimpedancia') check('bioFatPct', v.bioFatPct, 'bioFatPct')
+  for (const k of PERIMETERS) if (v.perimeters?.[k] !== undefined) check(`perimeters.${k}`, v.perimeters[k], 'perimeter', `Perímetro ${k}`)
+  for (const k of DIAMETERS) if (v.diameters?.[k] !== undefined) check(`diameters.${k}`, v.diameters[k], 'diameter', `Diámetro ${k}`)
+  return f
 }
 
 /** Diferencias numéricas entre dos mediciones (actual − anterior). Solo datos, sin juicios. */

@@ -2,11 +2,15 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Empty, ErrorBox, Icon } from '../../ui/components.jsx'
 import { useCommand, useDb, useNow, useUser } from '../../ui/hooks.js'
-import { portalSummary } from '../../db/queries.js'
+import { portalSummary, portalClinical } from '../../db/queries.js'
+import { EvolutionChart, Delta } from '../../ui/charts.jsx'
+import { PlanView } from '../staff/ficha/Planes.jsx'
+import { downloadPlan } from '../../ui/download.js'
 import { SEASONS } from '../../engine/catalog.js'
 import { formatARS } from '../../engine/money.js'
 import { formatDate, formatDuration, toMs } from '../../engine/clock.js'
 import { downloadAppointmentIcs } from '../../ui/download.js'
+
 
 const weekday = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
 const hour = (d) => {
@@ -93,8 +97,74 @@ export default function Portal() {
         )}
       </Card>
 
-      <Empty title="Plan y mediciones">En la próxima versión vas a ver tu plan vigente y la evolución de tus mediciones.</Empty>
+      <MiSeguimiento />
     </div>
+  )
+}
+
+const KIND = { videollamada: 'Videollamada', plan_enviado: 'Te enviamos el plan', nota: 'Seguimiento' }
+
+/** Plan vigente, evolución de mediciones y seguimiento remoto. Solo lo publicado: nunca notas internas. */
+function MiSeguimiento() {
+  const db = useDb()
+  const user = useUser()
+  const c = portalClinical(db, user)
+  if (!c) return null
+  const last = c.series[c.series.length - 1]
+  const pts = (f) => c.series.map((m) => ({ x: toMs(m.takenAt), y: f(m) }))
+  return (
+    <>
+      <Card>
+        <p className="text-xs font-semibold uppercase tracking-wide text-verde">Tu plan</p>
+        {c.plan ? (
+          <>
+            <h2 className="mt-1 text-lg font-bold">{c.plan.title}</h2>
+            <p className="text-xs text-tinta/60">Versión {c.plan.version} · {c.plan.professionalName}</p>
+            {c.plan.status === 'A revisar' && <div className="mt-3"><Alert tone="info" title="Tu plan se está actualizando">Cambiaste de etapa y tu profesional está preparando la nueva versión. Mientras tanto, seguí con este.</Alert></div>}
+            <PlanView plan={c.plan} lastWeight={last?.values.weightKg} />
+            <Button size="sm" variant="secondary" className="mt-3" onClick={() => downloadPlan(c.plan, c.patientName)}>Descargar plan</Button>
+          </>
+        ) : <p className="mt-2 text-sm text-tinta/70">Tu plan aparece acá cuando tu profesional lo publique.</p>}
+      </Card>
+
+      <Card>
+        <p className="text-xs font-semibold uppercase tracking-wide text-verde">Tus mediciones</p>
+        {last ? (
+          <>
+            <h2 className="mt-1 text-lg font-bold">Cómo cambiaste desde la anterior</h2>
+            <p className="text-xs text-tinta/60">Última medición: {formatDate(last.takenAt)}{last.corrected ? ' · valor corregido por tu profesional' : ''}</p>
+            <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[['Peso', last.values.weightKg, last.diff.weightKg, 'kg'], ['% grasa', last.derived?.fatPct, last.diff.fatPct, '%'], ['Suma de 6 pliegues', last.derived?.sum6, last.diff.sum6, 'mm'], ['Masa libre de grasa', last.derived?.leanKg, last.diff.leanKg, 'kg']]
+                .filter(([, v]) => typeof v === 'number').map(([k, v, d, u]) => (
+                  <div key={k} className="rounded-xl bg-niebla p-3">
+                    <dt className="text-xs font-semibold text-tinta/60">{k}</dt>
+                    <dd className="num font-titulo text-xl font-bold text-azul">{v}<span className="ml-1 text-xs font-normal text-tinta/60">{u}</span></dd>
+                    <dd className="text-xs"><Delta value={d} unit={u} /></dd>
+                  </div>
+                ))}
+            </dl>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <EvolutionChart title="Peso" unit="kg" points={pts((m) => m.values.weightKg)} height={140} />
+              <EvolutionChart title="% de grasa" unit="%" points={pts((m) => m.derived?.fatPct)} height={140} />
+            </div>
+          </>
+        ) : <p className="mt-2 text-sm text-tinta/70">Tus mediciones aparecen acá después de tu primera consulta.</p>}
+      </Card>
+
+      {c.followups.length > 0 && (
+        <Card>
+          <p className="text-xs font-semibold uppercase tracking-wide text-verde">Seguimiento online</p>
+          <ul className="mt-2 divide-y divide-azul/10">
+            {c.followups.map((f) => (
+              <li key={f.id} className="py-2 text-sm">
+                <p className="font-semibold">{formatDate(f.date)} · {KIND[f.kind]}</p>
+                {f.text && <p className="text-tinta/80">{f.text}</p>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </>
   )
 }
 

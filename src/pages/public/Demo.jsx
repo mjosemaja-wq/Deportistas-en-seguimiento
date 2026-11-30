@@ -15,14 +15,14 @@ const PHASES = [
     'Bandeja de solicitudes por antigüedad con Vencida a las 24 h; convertir en paciente y reservar la primera consulta en una sola operación.',
     'Listado de pacientes filtrado por rol y portal del paciente con su próximo turno, seña pendiente y saldo.',
   ] },
-  { n: 2, title: 'Agenda, turnos, cobros y catálogo', status: 'Lista para revisar', items: [
+  { n: 2, title: 'Agenda, turnos, cobros y catálogo', status: 'Hecha', items: [
     'Agenda diaria y semanal por profesional y por consultorio, presencial y online, bloqueos con motivo y reprogramación validada.',
     'Cancelación con aviso de cargo, ausencias con cargo del 50 % y seña obligatoria tras dos ausencias.',
     'Cobros por prestación con medio y monto, recibo correlativo, comprobante para reintegro y anulación con motivo.',
     'Cuenta del paciente: prestaciones sin cobrar, cargos y saldo, recordatorio por WhatsApp y descarga .ics.',
     'Prestaciones y consultorios: alta, edición y baja, con duración, modalidad, precio con vigencia, requisitos y horario.',
   ] },
-  { n: 3, title: 'Ficha, historia, mediciones, planes y accesos', status: 'Pendiente', items: [
+  { n: 3, title: 'Ficha, historia, mediciones, planes y accesos', status: 'Lista para revisar', items: [
     'Ficha con datos, deporte, nivel, objetivo, período, profesional y línea de tiempo de prestaciones.',
     'Historia por secciones (clínica, alimentaria, deportiva y entrenamiento) con versiones y notas internas.',
     'Mediciones de antropometría (pliegues, perímetros, diámetros) y bioimpedancia con rangos, derivados, comparación y corrección versionada.',

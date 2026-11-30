@@ -42,7 +42,11 @@ export default function Pacientes() {
             {rows.map((p) => (
               <li key={p.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-center sm:px-6">
                 <div className="min-w-0">
-                  <p className="font-semibold">{p.name} {p.viaShare && <Badge className="ml-1">Interconsulta</Badge>}</p>
+                  <p className="font-semibold">
+                    {p.clinical ? <Link className="text-azul hover:underline" to={`/equipo/pacientes/${p.id}`}>{p.name}</Link> : p.name}
+                    {p.viaShare && <Badge className="ml-1">Interconsulta</Badge>}
+                    {p.followUpPending && <Badge status="Vencida" className="ml-1">Sin medición en 60 días</Badge>}
+                  </p>
                   <p className="truncate text-sm text-tinta/70">{p.sport || 'Sin deporte'}{p.level ? ` (${LEVELS[p.level]})` : ''} · {p.objective || 'Sin objetivo cargado'}</p>
                 </div>
                 <div className="text-sm">
@@ -64,7 +68,7 @@ export default function Pacientes() {
           </ul>
         </Card>
       )}
-      <p className="mt-3 text-xs text-tinta/60">La ficha clínica con historia, mediciones y planes llega en la fase 3. Recepción nunca ve la historia clínica.</p>
+      <p className="mt-3 text-xs text-tinta/60">{user.role === 'recepcion' ? 'Recepción ve datos, agenda y cuenta; nunca la historia clínica.' : 'Abrir una ficha queda registrado con tu usuario y la hora.'}</p>
     </>
   )
 }
