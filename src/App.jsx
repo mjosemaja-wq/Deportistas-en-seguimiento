@@ -15,6 +15,11 @@ import Inicio from './pages/staff/Inicio.jsx'
 import Solicitudes from './pages/staff/Solicitudes.jsx'
 import Pacientes from './pages/staff/Pacientes.jsx'
 import Proximamente from './pages/staff/Proximamente.jsx'
+import Agenda from './pages/staff/Agenda.jsx'
+import Cobros from './pages/staff/Cobros.jsx'
+import Cuenta from './pages/staff/Cuenta.jsx'
+import Prestaciones from './pages/staff/Prestaciones.jsx'
+import Comprobante from './pages/Comprobante.jsx'
 
 function RequireRole({ roles, children }) {
   const user = useUser()
@@ -51,8 +56,13 @@ export default function App() {
           <Route index element={<Inicio />} />
           <Route path="solicitudes" element={<RequireRole roles={['recepcion', 'direccion']}><Solicitudes /></RequireRole>} />
           <Route path="pacientes" element={<Pacientes />} />
+          <Route path="agenda" element={<Agenda />} />
+          <Route path="cobros" element={<RequireRole roles={['recepcion', 'direccion']}><Cobros /></RequireRole>} />
+          <Route path="cuenta/:patientId" element={<RequireRole roles={['recepcion', 'direccion']}><Cuenta /></RequireRole>} />
+          <Route path="prestaciones" element={<RequireRole roles={['direccion']}><Prestaciones /></RequireRole>} />
           <Route path="proximamente/:modulo" element={<Proximamente />} />
         </Route>
+        <Route path="comprobante/:id" element={<RequireRole roles={['paciente', 'recepcion', 'direccion']}><Comprobante /></RequireRole>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

@@ -7,7 +7,7 @@ import { clock } from '../engine/clock.js'
 import { buildSeed } from './seed.js'
 
 const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
-export const STORAGE_KEY = env.VITE_STORAGE_KEY || 'pulso-seguimiento:v2'
+export const STORAGE_KEY = env.VITE_STORAGE_KEY || 'pulso-seguimiento:v3'
 const SESSION_KEY = `${STORAGE_KEY}:session`
 
 export class DomainError extends Error {

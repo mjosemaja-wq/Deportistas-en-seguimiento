@@ -176,7 +176,7 @@ export function ErrorBox({ error, onRefresh }) {
       {error.fails?.length > 1 && (
         <ul className="mt-1 list-disc pl-5">{error.fails.slice(1).map((f) => <li key={f.code}>{f.message}</li>)}</ul>
       )}
-      <p className="mt-1 text-xs opacity-80">Lo que escribiste sigue en el formulario.</p>
+      <p className="mt-1 text-xs opacity-80">No se guardó nada a medias: todo sigue como estaba.</p>
     </Alert>
   )
 }

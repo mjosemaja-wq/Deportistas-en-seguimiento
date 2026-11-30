@@ -12,8 +12,8 @@ Sistema para que un consultorio de nutrición deportiva reciba consultas, dé tu
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Modelo de datos, motor de reglas, base con comandos y semilla completa. Inicio público (cuatro prestaciones, primera consulta, modalidades, reintegro, «Solicitar consulta» sin scroll), solicitud en 3 pasos con celular de 10 dígitos, ingreso por rol, bandeja de solicitudes con vencidas, alta de paciente con primera consulta, listado de pacientes y portal (próximo turno, seña, saldo) | **Lista para revisar** |
-| 2 | Agenda diaria y semanal por profesional y consultorio con bloqueos y reprogramación; cancelación con aviso de cargo, ausencias y seña; cobros con recibo, comprobante y anulación; cuenta del paciente con WhatsApp y `.ics`; ABM de prestaciones (precio con vigencia) y consultorios | Pendiente |
+| 1 | Modelo de datos, motor de reglas, base con comandos y semilla completa. Inicio público (cuatro prestaciones, primera consulta, modalidades, reintegro, «Solicitar consulta» sin scroll), solicitud en 3 pasos con celular de 10 dígitos, ingreso por rol, bandeja de solicitudes con vencidas, alta de paciente con primera consulta, listado de pacientes y portal (próximo turno, seña, saldo) | Hecha |
+| 2 | Agenda diaria y semanal por profesional y consultorio con bloqueos y reprogramación; cancelación con aviso de cargo, ausencias y seña; cobros con recibo, comprobante y anulación; cuenta del paciente con WhatsApp y `.ics`; ABM de prestaciones (precio con vigencia) y consultorios | **Lista para revisar** |
 | 3 | Ficha con línea de tiempo; historia por secciones con versiones y notas internas; mediciones (pliegues, perímetros, diámetros, bioimpedancia) con rangos, derivados, comparación y corrección versionada; planes con energía y g/kg; seguimiento online; interconsultas y registro de aperturas; portal «Mi seguimiento» completo | Pendiente |
 | 4 | Informes con filtro y CSV (ocupación, prestaciones, ingresos, ausentismo, respuesta, sin medición); configuración de personal y reglas; auditoría; propuestas, ajustes y cierre; archivos SQL de referencia; especificación de dominio y README final | Pendiente |
 
@@ -49,6 +49,26 @@ npm run build    # genera dist/
 2. Framework: Vite (lo detecta solo). Build `npm run build`, salida `dist`. `vercel.json` ya incluye la reescritura para que las rutas de la SPA funcionen al recargar.
 3. No hace falta configurar variables de entorno.
 4. La URL de previsualización es la que aparece en **Domains** del proyecto.
+
+## Recorrido de la fase 2
+
+1. **Recepción → Agenda** (`/equipo/agenda`): vista Día o Semana, agrupada por profesional o por consultorio (con columna Online). Los bloqueos se ven rayados y el sábado a la tarde, cerrado.
+2. Abrí el control de **Tomás Herrera** (marca «SEÑA»). «Confirmar» se rechaza: falta la seña del 50 % por dos ausencias seguidas. «Registrar seña» genera el recibo siguiente (0046) y después se puede confirmar.
+3. **Nuevo turno**: probá un control para un paciente nuevo (pide primera consulta), una antropometría con la dirección (falta certificación) o un horario bloqueado: la base rechaza y la pantalla explica el motivo.
+4. **Cancelar** muestra antes si hay cargo (menos de 24 h = 50 %). **Reprogramar** conserva el precio congelado y la seña, y libera el bloque anterior.
+5. **Cuenta del paciente** (desde Pacientes o Cobros): prestaciones sin cobrar, cobro con medio y monto, recibo correlativo, comprobante para reintegro (imprimir o descargar) y recordatorio por WhatsApp con el texto armado.
+6. **Cobros**: filtro por fechas y búsqueda; «Anular» pide motivo, deja el cobro visible como anulado, agrega el movimiento vinculado y corrige el saldo.
+7. **Dirección → Prestaciones y consultorios**: alta, edición y baja de prestaciones; precio nuevo con vigencia futura (los turnos ya agendados no cambian); horario de cada consultorio (el 2 cierra los sábados).
+8. **Portal del paciente**: lista de turnos con «Agregar al calendario» (.ics), cancelación con aviso de cargo y comprobantes descargables.
+
+### Operación indivisible que reserva un bloque
+
+`appointment.book` (y `request.convert`, `appointment.reschedule`) corren en una sola transacción: leen el estado vigente, eligen consultorio libre y abierto, validan primera vez, certificación, modalidad, superposición de profesional y consultorio, y bloqueos; congelan el precio vigente; escriben el turno, su evento y el registro del comando. Si cualquier regla falla no se escribe nada. Repetir el mismo id de comando devuelve el turno ya reservado sin reservar otro; el mismo id con otros datos se rechaza.
+
+### Cargo por ausencia y seña
+
+- Ausente o cancelación con menos de 24 h: cargo = 50 % del precio congelado del turno, redondeado al peso.
+- Ausencias seguidas = cantidad de turnos cerrados (Atendido o Ausente) al final del historial que son Ausente. Se calcula siempre desde los turnos, sin contadores. Con 2 o más, los turnos reservados a futuro quedan marcados «exige seña» y no se pueden confirmar hasta registrar la seña (50 %, con recibo).
 
 ## Arquitectura
 
@@ -151,7 +171,9 @@ Se genera en la primera carga, alrededor de esa fecha, y es determinista. Incluy
 
 ## Pruebas
 
-`npm test` corre 36 pruebas con reloj fijo (resultado observado: 36 aprobadas):
+`npm test` corre 53 pruebas con reloj fijo (resultado observado: 53 aprobadas):
+
+- Agenda y cobros (`src/db/agenda.test.js`): superposición, bloqueos, certificación, seña obligatoria del caso de aceptación con recibo 0046, cancelación con y sin cargo, cancelación desde el portal solo de turnos propios, dos ausencias con cargos y seña exigida, reprogramación que libera el bloque y conserva el precio, aumento futuro sin efecto en turnos agendados, rollback de la seña ante error intermedio, recibos correlativos, cobro que no supera lo pendiente, anulación idempotente que corrige el saldo, cuenta invisible para otro paciente, validaciones del catálogo y permisos de dirección, formato `.ics`.
 
 - Celular: normalización a 10 dígitos (+54 9, 54, 0 inicial), rechazo de números cortos o con 15, enlace de WhatsApp.
 - Motor: vencimiento a las 24 h, horario y bloques de 10 min, superposición de profesional y consultorio, primera vez, certificación, precio por vigencia, cargo del 50 %, seña tras dos ausencias, saldo con anulaciones, derivados y diferencias, seguimiento a 60 días.

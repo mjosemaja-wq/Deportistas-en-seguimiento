@@ -3,62 +3,20 @@
 import { DomainError } from './store.js'
 import { hashPassword } from './seed.js'
 import { newId } from '../engine/hash.js'
-import { MIN, toMs, iso } from '../engine/clock.js'
 import { canTransition, REQUEST_TRANSITIONS, SEASONS, SERVICE_LINES, TIME_SLOTS, LEVELS } from '../engine/catalog.js'
 import { normalizePhone } from '../engine/phone.js'
-import { validateBooking, firstFreeRoom, priceAt, depositRequired, requestStatus } from '../engine/rules.js'
+import { requestStatus } from '../engine/rules.js'
 import { canManageRequests, professionalIdOf } from './policies.js'
+import { clean, invalid, find, snapshot, bookAppointment } from './booking.js'
+import { agendaHandlers } from './handlers.agenda.js'
+import { billingHandlers } from './handlers.billing.js'
+import { catalogHandlers } from './handlers.catalog.js'
+
+export { bookAppointment }
 
 const STAFF_FRONT = ['recepcion', 'direccion']
-
-const clean = (s, max = 300) => (typeof s === 'string' ? s.trim().slice(0, max) : '')
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-function invalid(fields) {
-  const first = Object.values(fields)[0]
-  throw new DomainError('VALIDATION', first, { fields })
-}
-
-function find(list, id, what) {
-  const row = list.find((r) => r.id === id)
-  if (!row) throw new DomainError('NOT_FOUND', `No encontramos ${what}. Actualizá la pantalla.`)
-  return row
-}
-
 const isFullName = (s) => clean(s, 80).split(/\s+/).filter((w) => w.length >= 2).length >= 2
-
-const snapshot = (row, keys) => (row ? Object.fromEntries(keys.map((k) => [k, row[k]])) : null)
-
-/** Reserva compartida por "agendar" y "convertir solicitud". Valida todo en la base. */
-export function bookAppointment(db, ctx, input) {
-  const patient = db.patients.find((p) => p.id === input.patientId)
-  const service = db.services.find((s) => s.id === input.serviceId)
-  const professional = db.professionals.find((p) => p.id === input.professionalId)
-  const startMs = toMs(input.start)
-  if (!Number.isFinite(startMs)) invalid({ start: 'Elegí día y horario.' })
-  const endMs = service ? startMs + service.duration * MIN : startMs
-  let roomId = null
-  if (service?.modality === 'presencial') {
-    if (input.roomId) {
-      roomId = find(db.rooms, input.roomId, 'el consultorio').id
-    } else {
-      roomId = firstFreeRoom(db.rooms, db.appointments, startMs, endMs)?.id || null
-    }
-  }
-  const fails = validateBooking({ patient, service, professional, roomId, startMs, nowMs: ctx.now, appointments: db.appointments, services: db.services })
-  if (fails.length) throw new DomainError(fails[0].code, fails[0].message, { fails })
-  const price = priceAt(db.prices, service.id, ctx.now) // el precio se congela al agendar
-  if (!price) throw new DomainError('NO_PRICE', 'Esta prestación no tiene precio vigente. Pedile a dirección que lo cargue.')
-  const appt = {
-    id: newId('tur'), patientId: patient.id, serviceId: service.id, professionalId: professional.id, roomId, modality: service.modality,
-    start: iso(startMs), end: iso(endMs), status: 'Reservado', price: price.amount, priceId: price.id, bookedAt: ctx.nowIso, bookedBy: ctx.actor?.id ?? null,
-    videoLink: service.modality === 'online' ? clean(input.videoLink, 200) || null : null,
-    requiresDeposit: depositRequired(db.appointments, patient.id), depositMovementId: null, cancelledAt: null, cancelReason: null, rev: 1,
-  }
-  db.appointments.push(appt)
-  ctx.emit('appointment', appt.id, null, snapshot(appt, ['status', 'start', 'professionalId', 'roomId', 'price', 'rev']), `Turno reservado: ${service.name}`)
-  return appt
-}
 
 function validatePatientInput(p, db) {
   const fields = {}
@@ -183,21 +141,9 @@ export const handlers = {
     },
   },
 
-  /* Reserva de turno para un paciente existente. */
-  'appointment.book': {
-    roles: ['recepcion', 'direccion', 'profesional'], entity: 'appointment',
-    run(db, ctx) {
-      const d = ctx.data
-      if (ctx.actor.role === 'profesional') {
-        const patient = db.patients.find((p) => p.id === d.patientId)
-        if (!patient || patient.professionalId !== professionalIdOf(db, ctx.actor))
-          throw new DomainError('FORBIDDEN', 'Solo podés agendar turnos de tus pacientes asignados.')
-      }
-      const appt = bookAppointment(db, ctx, d)
-      ctx.fault('after-appointment')
-      return { entityId: appt.id, rev: appt.rev, requiresDeposit: appt.requiresDeposit }
-    },
-  },
+  ...agendaHandlers,
+  ...billingHandlers,
+  ...catalogHandlers,
 }
 
 function transitionRequest(req, to, ctx, reason = null) {

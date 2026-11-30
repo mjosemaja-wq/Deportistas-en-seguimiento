@@ -5,7 +5,7 @@ import { resetDatabase } from '../../db/store.js'
 import { formatDateTime } from '../../engine/clock.js'
 
 const PHASES = [
-  { n: 1, title: 'Modelo, motor de reglas e ingreso', status: 'Lista para revisar', items: [
+  { n: 1, title: 'Modelo, motor de reglas e ingreso', status: 'Hecha', items: [
     'Modelo de datos completo y semilla: 24 pacientes, 70 turnos, 40 mediciones, 30 planes, 45 cobros, 6 comandos, propuestas y un cierre.',
     'Motor de reglas fuera de la interfaz con reloj fijo en pruebas (agenda, precios, cargos, seña, vencimiento, derivados).',
     'Base sobre localStorage con transacciones atómicas, id de comando, revisión esperada y eventos.',
@@ -15,7 +15,7 @@ const PHASES = [
     'Bandeja de solicitudes por antigüedad con Vencida a las 24 h; convertir en paciente y reservar la primera consulta en una sola operación.',
     'Listado de pacientes filtrado por rol y portal del paciente con su próximo turno, seña pendiente y saldo.',
   ] },
-  { n: 2, title: 'Agenda, turnos, cobros y catálogo', status: 'Pendiente', items: [
+  { n: 2, title: 'Agenda, turnos, cobros y catálogo', status: 'Lista para revisar', items: [
     'Agenda diaria y semanal por profesional y por consultorio, presencial y online, bloqueos con motivo y reprogramación validada.',
     'Cancelación con aviso de cargo, ausencias con cargo del 50 % y seña obligatoria tras dos ausencias.',
     'Cobros por prestación con medio y monto, recibo correlativo, comprobante para reintegro y anulación con motivo.',
@@ -49,7 +49,7 @@ export default function Demo() {
           <Card key={p.n}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-bold">Fase {p.n} · {p.title}</h2>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${p.n === 1 ? 'bg-verde text-white' : 'bg-niebla text-azul'}`}>{p.status}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${p.status !== 'Pendiente' ? 'bg-verde text-white' : 'bg-niebla text-azul'}`}>{p.status}</span>
             </div>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-tinta/85">{p.items.map((i) => <li key={i}>{i}</li>)}</ul>
           </Card>

@@ -29,7 +29,7 @@ export default function Inicio() {
       <Card className="mt-6">
         <h2 className="text-lg font-bold">Agenda de hoy</h2>
         {s.todayAppointments.length === 0
-          ? <div className="mt-3"><Empty title="Sin turnos hoy">La agenda completa llega en la fase 2.</Empty></div>
+          ? <div className="mt-3"><Empty title="Sin turnos hoy">Mirá la semana completa en la agenda.</Empty></div>
           : (
             <ul className="mt-3 divide-y divide-azul/10">
               {s.todayAppointments.map((a) => (

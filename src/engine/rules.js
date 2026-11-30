@@ -52,9 +52,27 @@ export function findConflicts(appointments, cand) {
   return result
 }
 
-/** Primer consultorio libre para el bloque, o null si están los dos ocupados. */
-export function firstFreeRoom(rooms, appointments, start, end, ignoreId) {
-  return rooms.find((r) => !appointments.some((a) =>
+/** Bloqueos vigentes (capacitación, mantenimiento…) tratados como ocupación de agenda. */
+export function blocksAsBusy(blocks = []) {
+  return blocks.filter((b) => !b.liftedAt).map((b) => ({
+    id: b.id, professionalId: b.professionalId || null, roomId: b.roomId || null, start: b.start, end: b.end, status: 'Reservado', isBlock: true, reason: b.reason,
+  }))
+}
+
+/** ¿El consultorio está abierto todo el bloque? Cada consultorio tiene su horario. */
+export function roomOpen(room, startMs, durationMin) {
+  if (!room || room.active === false) return false
+  const hours = room.hours || CONFIG.hours
+  const range = hours[new Date(startMs).getDay()]
+  if (!range) return false
+  const from = minutesOfDay(startMs)
+  return from >= range[0] && from + durationMin <= range[1]
+}
+
+/** Primer consultorio abierto y libre para el bloque, o null si no queda ninguno. */
+export function firstFreeRoom(rooms, busy, start, end, ignoreId) {
+  const dur = (toMs(end) - toMs(start)) / MIN
+  return rooms.find((r) => roomOpen(r, toMs(start), dur) && !busy.some((a) =>
     a.id !== ignoreId && occupies(a) && a.roomId === r.id && overlaps(a.start, a.end, start, end))) || null
 }
 
@@ -131,7 +149,9 @@ export function validateBooking(ctx) {
   if (!service) fail('SERVICE_MISSING', 'Elegí una prestación.', 'serviceId')
   if (!professional) fail('PRO_MISSING', 'Elegí un profesional.', 'professionalId')
   if (fails.length) return fails
+  const busy = ctx.busy || appointments
   if (patient.status !== 'activo') fail('PATIENT_INACTIVE', 'El paciente está inactivo. Reactivalo antes de agendar.', 'patientId')
+  if (service.active === false) fail('SERVICE_INACTIVE', 'Esta prestación está dada de baja. Elegí otra.', 'serviceId')
 
   // Regla 2: primera vez
   const attendedFirst = hasAttendedFirstVisit(appointments, services, patient.id)
@@ -161,10 +181,16 @@ export function validateBooking(ctx) {
   // Regla 1: superposición
   const cand = { id: ctx.rescheduleOf, professionalId: professional.id, roomId: service.modality === 'presencial' ? ctx.roomId : null, start: startMs, end: endMs }
   if (service.modality === 'presencial' && !ctx.roomId)
-    fail('ROOM_FULL', 'Los dos consultorios están ocupados en ese horario. Elegí otro.', 'start')
-  const c = findConflicts(appointments.filter((a) => a.id !== ctx.rescheduleOf), cand)
-  if (c.professional) fail('PRO_BUSY', 'Ese bloque se ocupó recién para este profesional. Elegí otro horario.', 'start')
-  if (c.room) fail('ROOM_BUSY', 'Ese consultorio ya está ocupado en ese horario. Elegí otro horario u otro consultorio.', 'start')
+    fail('ROOM_FULL', 'No queda consultorio libre y abierto en ese horario. Elegí otro.', 'start')
+  if (service.modality === 'presencial' && ctx.roomId && ctx.rooms) {
+    const room = ctx.rooms.find((r) => r.id === ctx.roomId)
+    if (!roomOpen(room, startMs, service.duration)) fail('ROOM_CLOSED', `${room?.name || 'El consultorio'} está cerrado en ese horario. Elegí otro horario u otro consultorio.`, 'start')
+  }
+  const c = findConflicts(busy.filter((a) => a.id !== ctx.rescheduleOf), cand)
+  if (c.professional?.isBlock) fail('PRO_BLOCKED', `La agenda del profesional está bloqueada en ese horario (${c.professional.reason}). Elegí otro.`, 'start')
+  else if (c.professional) fail('PRO_BUSY', 'Ese bloque se ocupó recién para este profesional. Elegí otro horario.', 'start')
+  if (c.room?.isBlock) fail('ROOM_BLOCKED', `El consultorio está bloqueado en ese horario (${c.room.reason}). Elegí otro.`, 'start')
+  else if (c.room) fail('ROOM_BUSY', 'Ese consultorio ya está ocupado en ese horario. Elegí otro horario u otro consultorio.', 'start')
   return fails
 }
 
@@ -191,6 +217,24 @@ export function balanceOf(movements, patientId) {
     if (m.kind === 'cobro') payments += m.amount
   }
   return { charges, payments, balance: charges - payments }
+}
+
+/** Lo que falta cobrar de un turno: cargos vinculados − cobros vinculados (sin anulados). */
+export function appointmentBalance(movements, appointmentId) {
+  let charges = 0
+  let payments = 0
+  for (const m of movements) {
+    if (m.appointmentId !== appointmentId || m.voided) continue
+    if (m.kind === 'cargo') charges += m.amount
+    if (m.kind === 'cobro') payments += m.amount
+  }
+  return { charges, payments, pending: charges - payments }
+}
+
+/** Próximo número de recibo: siempre se deriva de los cobros existentes (anulados incluidos). */
+export function nextReceiptNo(movements) {
+  const max = movements.filter((m) => m.kind === 'cobro' && m.receiptNo).reduce((acc, m) => Math.max(acc, Number(m.receiptNo)), 0)
+  return String(max + 1).padStart(4, '0')
 }
 
 /* ───────────── Planes ───────────── */

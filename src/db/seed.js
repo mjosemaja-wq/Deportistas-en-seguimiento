@@ -36,9 +36,10 @@ const PROFESSIONALS = [
   { id: 'pro-2', userId: 'u-pro2', name: 'Lic. Julieta Paz', title: 'Nutricionista', focus: 'Alimentación basada en plantas · Antropometría', certifications: ['antropometria'], color: 'ambar' },
 ]
 
+const WEEK = { 1: [540, 1200], 2: [540, 1200], 3: [540, 1200], 4: [540, 1200], 5: [540, 1200] }
 const ROOMS = [
-  { id: 'room-1', name: 'Consultorio 1' },
-  { id: 'room-2', name: 'Consultorio 2' },
+  { id: 'room-1', name: 'Consultorio 1', hours: { ...WEEK, 6: [540, 780] }, active: true, rev: 1 }, // lun a vie 9-20, sáb 9-13
+  { id: 'room-2', name: 'Consultorio 2', hours: { ...WEEK }, active: true, rev: 1 }, // lun a vie 9-20, sábados cerrado
 ]
 
 const SERVICES = [
@@ -209,6 +210,9 @@ export function buildSeed(anchorMs) {
       depositMovementId: null,
       cancelledAt: null,
       cancelReason: null,
+      rescheduledFrom: null,
+      rescheduledTo: null,
+      attendedAt: start < anchorMs ? at(start + 50 * MIN) : null,
       rev: 1,
     })
   })
@@ -222,6 +226,25 @@ export function buildSeed(anchorMs) {
   const late = apptOf(14, 1)
   late.status = 'Cancelado'; late.cancelledAt = at(new Date(late.start).getTime() - 5 * HOUR); late.cancelReason = 'Se le superpuso un entrenamiento'
   appointments.sort((a, b) => a.start.localeCompare(b.start))
+
+  /* ── Bloqueos de agenda con motivo (en horarios libres) ── */
+  const blocks = []
+  const addBlock = (target, resourceId, dayOffset, fromMin, durMin, reason) => {
+    for (let d = dayOffset; d < dayOffset + 10; d++) {
+      const day = addDays(today, d)
+      if (new Date(day).getDay() === 0 || new Date(day).getDay() === 6) continue
+      const start = day + fromMin * MIN
+      const end = start + durMin * MIN
+      const cand = { professionalId: target === 'professional' ? resourceId : null, roomId: target === 'room' ? resourceId : null, start, end }
+      const c = findConflicts(appointments, cand)
+      if (c.professional || c.room) continue
+      blocks.push({ id: `blq-${pad(blocks.length + 1, 3)}`, professionalId: cand.professionalId, roomId: cand.roomId, start: at(start), end: at(end), reason,
+        createdBy: 'u-dir', createdAt: at(anchorMs - 3 * DAY), liftedAt: null, liftedBy: null, rev: 1 })
+      return
+    }
+  }
+  addBlock('professional', 'pro-2', 4, 15 * 60, 120, 'Capacitación en antropometría')
+  addBlock('room', 'room-2', 2, 9 * 60, 60, 'Mantenimiento del equipo de bioimpedancia')
 
   /* ── Movimientos: cargos, cobros (45 con recibo desde 0001) y una anulación ── */
   const movements = []
@@ -436,7 +459,7 @@ export function buildSeed(anchorMs) {
 
   return {
     meta: { schema: 1, dbRev: 1, anchor: at(anchorMs), seededAt: at(anchorMs), updatedAt: at(anchorMs), business: 'Pulso Nutrición Deportiva' },
-    users, professionals: PROFESSIONALS, rooms: ROOMS, services: SERVICES, prices,
+    users, professionals: PROFESSIONALS, rooms: ROOMS, services: SERVICES.map((s) => ({ ...s, active: true, rev: 1 })), prices, blocks,
     patients: patients.map(({ kind, ...p }) => p),
     requests, appointments, movements, measurements, history, notes, plans,
     shares, accessLog, commands, events, proposals, closures,

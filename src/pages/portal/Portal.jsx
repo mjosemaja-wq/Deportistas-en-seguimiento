@@ -1,9 +1,12 @@
-import { Alert, Card, Empty, Icon } from '../../ui/components.jsx'
-import { useDb, useNow, useUser } from '../../ui/hooks.js'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Alert, Badge, Button, Card, Empty, ErrorBox, Icon } from '../../ui/components.jsx'
+import { useCommand, useDb, useNow, useUser } from '../../ui/hooks.js'
 import { portalSummary } from '../../db/queries.js'
-import { depositAmount } from '../../engine/rules.js'
 import { SEASONS } from '../../engine/catalog.js'
 import { formatARS } from '../../engine/money.js'
+import { formatDate, formatDuration, toMs } from '../../engine/clock.js'
+import { downloadAppointmentIcs } from '../../ui/download.js'
 
 const weekday = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
 const hour = (d) => {
@@ -18,7 +21,8 @@ export default function Portal() {
   const s = portalSummary(db, user, now)
   if (!s) return <Empty title="Tu ficha se está preparando">Recepción te va a asignar un profesional y tu primera consulta.</Empty>
   const first = s.patient.name.split(' ')[0]
-  const isFirst = s.next?.serviceName?.startsWith('Primera')
+  const next = s.next
+  const isFirst = next?.serviceKind === 'primera'
 
   return (
     <div className="space-y-4">
@@ -29,18 +33,18 @@ export default function Portal() {
 
       <Card className="border-verde/30">
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-verde"><Icon name="calendar" className="h-4 w-4" /> Próximo turno</p>
-        {s.next ? (
+        {next ? (
           <>
             <p className="mt-2 font-titulo text-xl font-bold text-azul">
-              Tu {isFirst ? 'primera consulta' : 'próximo control'} es el {weekday.format(new Date(s.next.start))} a las {hour(s.next.start)}
+              Tu {isFirst ? 'primera consulta' : 'próximo control'} es el {weekday.format(new Date(next.start))} a las {hour(next.start)}
             </p>
-            <p className="mt-1 text-sm text-tinta/75">{s.next.serviceName} con {s.professionalName} · {s.next.modality === 'online' ? 'Online' : s.next.roomName}</p>
-            {s.next.modality === 'online' && s.next.videoLink && <p className="mt-2 text-sm">Enlace de la videollamada: <a className="font-semibold text-verde underline" href={s.next.videoLink} target="_blank" rel="noreferrer">abrir</a></p>}
-            {s.next.prep && <div className="mt-3"><Alert tone="info" title="Cómo prepararte">{s.next.prep}</Alert></div>}
-            {s.next.requiresDeposit && !s.next.depositMovementId && (
+            <p className="mt-1 text-sm text-tinta/75">{next.serviceName} con {next.professionalName} · {next.modality === 'online' ? 'Online' : next.roomName}</p>
+            {next.modality === 'online' && next.videoLink && <p className="mt-2 text-sm">Enlace de la videollamada: <a className="font-semibold text-verde underline" href={next.videoLink} target="_blank" rel="noreferrer">abrir</a></p>}
+            {next.prep && <div className="mt-3"><Alert tone="info" title="Cómo prepararte">{next.prep}</Alert></div>}
+            {next.depositPending && (
               <div className="mt-3">
                 <Alert tone="warning" title="Falta la seña para confirmar">
-                  Para confirmar este turno necesitamos una seña de {formatARS(depositAmount(s.next))}. Podés abonarla en recepción o por transferencia y avisarnos.
+                  Para confirmar este turno necesitamos una seña de {formatARS(next.depositAmount)}. Podés abonarla en recepción o por transferencia y avisarnos.
                 </Alert>
               </div>
             )}
@@ -48,10 +52,17 @@ export default function Portal() {
         ) : <p className="mt-2 text-sm text-tinta/75">No tenés turnos reservados. Escribinos para coordinar tu próximo control.</p>}
       </Card>
 
+      {s.upcoming.length > 0 && (
+        <Card>
+          <h2 className="text-lg font-bold">Tus turnos</h2>
+          <ul className="mt-3 space-y-3">{s.upcoming.map((a) => <UpcomingItem key={a.id} a={a} now={now} />)}</ul>
+        </Card>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <p className="text-xs font-semibold uppercase tracking-wide text-tinta/60">Saldo</p>
-          <p className={`num mt-1 font-titulo text-3xl font-bold ${s.balance > 0 ? 'text-rojo' : 'text-verde'}`}>{s.balance > 0 ? formatARS(s.balance) : 'Al día'}</p>
+          <p className={`num mt-1 font-titulo text-3xl font-bold ${s.balance > 0 ? 'text-rojo' : 'text-verde'}`}>{s.balance > 0 ? formatARS(s.balance) : s.balance < 0 ? `A favor ${formatARS(-s.balance)}` : 'Al día'}</p>
           <p className="mt-1 text-sm text-tinta/70">{s.balance > 0 ? 'Podés abonarlo en tu próxima visita.' : 'No tenés pagos pendientes.'}</p>
         </Card>
         <Card>
@@ -61,7 +72,67 @@ export default function Portal() {
         </Card>
       </div>
 
-      <Empty title="Plan, mediciones y comprobantes">En la próxima versión vas a ver tu plan vigente, la evolución de tus mediciones y descargar tus comprobantes para reintegro.</Empty>
+      <Card>
+        <h2 className="text-lg font-bold">Comprobantes para reintegro</h2>
+        <p className="text-sm text-tinta/70">Sin convenios: presentalos en tu prepaga u obra social.</p>
+        {s.receipts.length === 0 ? <div className="mt-3"><Empty title="Todavía no hay comprobantes">Aparecen acá cuando registramos un cobro.</Empty></div> : (
+          <ul className="mt-3 divide-y divide-azul/10">
+            {s.receipts.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">Recibo {m.receiptNo} {m.voided && <Badge status="Ausente" className="ml-1">Anulado</Badge>}</p>
+                  <p className="truncate text-xs text-tinta/60">{formatDate(m.at)} · {m.concept}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className={`num text-sm font-semibold ${m.voided ? 'text-tinta/40 line-through' : ''}`}>{formatARS(m.amount)}</span>
+                  <Link to={`/comprobante/${m.id}`} className="text-sm font-semibold text-verde underline">Ver</Link>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Empty title="Plan y mediciones">En la próxima versión vas a ver tu plan vigente y la evolución de tus mediciones.</Empty>
     </div>
+  )
+}
+
+function UpcomingItem({ a, now }) {
+  const cmd = useCommand()
+  const [cancelling, setCancelling] = useState(false)
+  const { late, fee } = a.cancelPreview
+  return (
+    <li className="rounded-xl border border-azul/10 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold first-letter:uppercase">{weekday.format(new Date(a.start))} · {hour(a.start)} h</p>
+          <p className="text-sm text-tinta/70">{a.serviceName} · {a.modality === 'online' ? 'Online' : a.roomName}</p>
+        </div>
+        <Badge status={a.status}>{a.status}</Badge>
+      </div>
+      {cmd.result ? <div className="mt-2"><Alert tone="success">Cancelamos tu turno{cmd.result.fee ? ` con un cargo de ${formatARS(cmd.result.fee)}` : ' sin cargo'}.</Alert></div> : (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={() => downloadAppointmentIcs(a)}><Icon name="calendar" className="h-4 w-4" />Agregar al calendario</Button>
+          {!cancelling && <Button size="sm" variant="danger" onClick={() => setCancelling(true)}>Cancelar turno</Button>}
+        </div>
+      )}
+      {cancelling && !cmd.result && (
+        <div className="mt-3 space-y-2">
+          <ErrorBox error={cmd.error} onRefresh={() => cmd.reset()} />
+          <Alert tone={late ? 'error' : 'info'} title={late ? `Esta cancelación tiene un cargo de ${formatARS(fee)}` : 'Podés cancelar sin cargo'}>
+            {late
+              ? `Faltan ${formatDuration(Math.max(0, toMs(a.start) - now))}. Con menos de 24 horas se cobra el 50 % de la prestación.`
+              : 'Faltan más de 24 horas, así que se libera el turno sin costo.'}
+          </Alert>
+          <div className="flex gap-2">
+            <Button size="sm" variant="danger" disabled={cmd.pending} onClick={() => cmd.run({ type: 'appointment.cancel', entityId: a.id, expectedRev: a.rev, data: { acceptFee: true } })}>
+              {late ? 'Acepto el cargo y cancelo' : 'Sí, cancelar'}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setCancelling(false)}>Volver</Button>
+          </div>
+        </div>
+      )}
+    </li>
   )
 }

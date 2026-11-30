@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Badge, Card, Empty, PageTitle } from '../../ui/components.jsx'
 import { useDb, useNow, useUser } from '../../ui/hooks.js'
 import { listPatients } from '../../db/queries.js'
@@ -54,9 +55,9 @@ export default function Pacientes() {
                     : <p className="text-tinta/60">Sin próximo turno</p>}
                 </div>
                 {showBalance && (
-                  <p className={`num text-sm font-semibold sm:text-right ${p.balance > 0 ? 'text-rojo' : 'text-tinta/60'}`}>
-                    {p.balance > 0 ? `Debe ${formatARS(p.balance)}` : 'Sin saldo'}
-                  </p>
+                  <Link to={`/equipo/cuenta/${p.id}`} className={`num text-sm font-semibold hover:underline sm:text-right ${p.balance > 0 ? 'text-rojo' : 'text-verde'}`}>
+                    {p.balance > 0 ? `Debe ${formatARS(p.balance)}` : 'Cuenta al día'} →
+                  </Link>
                 )}
               </li>
             ))}
