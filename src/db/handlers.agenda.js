@@ -70,7 +70,7 @@ export const agendaHandlers = {
       const appt = loadAppt(db, ctx)
       if (toMs(appt.start) <= ctx.now) throw new DomainError('PAST_APPOINTMENT', 'El turno ya empezó: registralo como atendido o ausente.')
       if (appt.requiresDeposit && !appt.depositMovementId)
-        throw new DomainError('DEPOSIT_REQUIRED', `Para confirmar falta registrar la seña de ${depositAmount(appt).toLocaleString('es-AR')} pesos (50 %): el paciente tiene dos ausencias seguidas.`)
+        throw new DomainError('DEPOSIT_REQUIRED', `Para confirmar falta registrar la seña de ${depositAmount(appt).toLocaleString('es-AR')} pesos (${CONFIG.depositPct} %): el paciente tiene dos ausencias seguidas.`)
       transition(appt, 'Confirmado', ctx, 'Turno confirmado')
       return { entityId: appt.id, rev: appt.rev }
     },

@@ -115,7 +115,9 @@ function placeAppointment(appts, dayMs, service, professionalId, startHint, anch
       const end = start + service.duration * MIN
       if (!isWithinBusinessHours(start, service.duration)) continue
       if (Math.abs(start - anchor) < 2 * HOUR) continue
-      const roomId = service.modality === 'presencial' ? firstFreeRoom(ROOMS, appts, start, end)?.id : null
+      // Reparte entre consultorios: los turnos pares prueban primero el Consultorio 2.
+      const order = startHint % 20 < 10 ? ROOMS : [...ROOMS].reverse()
+      const roomId = service.modality === 'presencial' ? firstFreeRoom(order, appts, start, end)?.id : null
       if (service.modality === 'presencial' && !roomId) continue
       const c = findConflicts(appts, { professionalId, roomId, start, end })
       if (c.professional || c.room) continue
@@ -481,7 +483,8 @@ export function buildSeed(anchorMs) {
 
   return {
     meta: { schema: 1, dbRev: 1, anchor: at(anchorMs), seededAt: at(anchorMs), updatedAt: at(anchorMs), business: 'Pulso Nutrición Deportiva' },
-    users, professionals: PROFESSIONALS, rooms: ROOMS, services: SERVICES.map((s) => ({ ...s, active: true, rev: 1 })), prices, blocks,
+    settings: { cancelFreeHours: 24, lateFeePct: 50, depositPct: 50, shareDays: 7, followUpDays: 60, rev: 1 },
+    users, professionals: PROFESSIONALS.map((p) => ({ ...p, rev: 1 })), rooms: ROOMS, services: SERVICES.map((s) => ({ ...s, active: true, rev: 1 })), prices, blocks,
     patients: patients.map(({ kind, ...p }) => p),
     requests, appointments, movements, measurements, history, notes, plans,
     shares, accessLog, commands, events, proposals, closures, followups,

@@ -3,6 +3,7 @@ import { Alert, Button, Card } from '../../ui/components.jsx'
 import { useDb } from '../../ui/hooks.js'
 import { resetDatabase } from '../../db/store.js'
 import { formatDateTime } from '../../engine/clock.js'
+import { runSelfTests } from '../../db/selftest.js'
 
 const PHASES = [
   { n: 1, title: 'Modelo, motor de reglas e ingreso', status: 'Hecha', items: [
@@ -22,20 +23,49 @@ const PHASES = [
     'Cuenta del paciente: prestaciones sin cobrar, cargos y saldo, recordatorio por WhatsApp y descarga .ics.',
     'Prestaciones y consultorios: alta, edición y baja, con duración, modalidad, precio con vigencia, requisitos y horario.',
   ] },
-  { n: 3, title: 'Ficha, historia, mediciones, planes y accesos', status: 'Lista para revisar', items: [
+  { n: 3, title: 'Ficha, historia, mediciones, planes y accesos', status: 'Hecha', items: [
     'Ficha con datos, deporte, nivel, objetivo, período, profesional y línea de tiempo de prestaciones.',
     'Historia por secciones (clínica, alimentaria, deportiva y entrenamiento) con versiones y notas internas.',
     'Mediciones de antropometría (pliegues, perímetros, diámetros) y bioimpedancia con rangos, derivados, comparación y corrección versionada.',
     'Planes por período con energía diaria, g/kg de proteína y carbohidratos, plantilla de comidas, versiones y publicación.',
     'Seguimiento online, interconsulta que vence, registro de aperturas y portal «Mi seguimiento» completo con gráfico y comprobantes.',
   ] },
-  { n: 4, title: 'Informes, configuración, auditoría y entrega', status: 'Pendiente', items: [
+  { n: 4, title: 'Informes, configuración, auditoría y entrega', status: 'Lista para revisar', items: [
     'Informes con filtro de fechas y CSV: ocupación, prestaciones por tipo, ingresos por mes, ausentismo, tiempo de respuesta y pacientes sin medición reciente.',
     'Configuración: alta de personal con rol y certificaciones, reglas editables y registro de auditoría.',
     'Propuestas y ajustes vinculados, cierre de caja y pantalla de pruebas de concurrencia y rollback.',
     'Archivos SQL de referencia (esquema, RLS y datos), especificación de dominio y README final con recorrido y conciliación.',
   ] },
 ]
+
+function SelfTests() {
+  const [out, setOut] = useState(null)
+  const passed = out?.results.filter((r) => r.ok).length
+  return (
+    <Card className="mt-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold">Pruebas adversas</h2>
+          <p className="text-sm text-tinta/75">Corren en una base aislada en memoria con reloj fijo: no tocan tus datos. Muestran lo que se observó en cada caso.</p>
+        </div>
+        <Button onClick={() => setOut(runSelfTests())}>{out ? 'Volver a correr' : 'Correr pruebas'}</Button>
+      </div>
+      {out && (
+        <>
+          <div className="mt-3"><Alert tone={passed === out.results.length ? 'success' : 'error'} title={`${passed} de ${out.results.length} pruebas aprobadas`}>Ejecutadas el {formatDateTime(out.at)}.</Alert></div>
+          <ol className="mt-3 space-y-2">
+            {out.results.map((r) => (
+              <li key={r.name} className={`rounded-xl border p-3 text-sm ${r.ok ? 'border-verde/30 bg-verde-50' : 'border-rojo/30 bg-rojo-50'}`}>
+                <p className="font-semibold">{r.ok ? '✓' : '✗'} {r.name}</p>
+                <p className="mt-0.5 text-tinta/80">{r.detail}</p>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </Card>
+  )
+}
 
 export default function Demo() {
   const db = useDb()
@@ -55,6 +85,7 @@ export default function Demo() {
           </Card>
         ))}
       </div>
+      <SelfTests />
       <Card className="mt-6">
         <h2 className="text-lg font-bold">Base de datos local</h2>
         <p className="mt-1 text-sm text-tinta/75">Semilla generada: {formatDateTime(db.meta.seededAt)} · revisión {db.meta.dbRev} · {db.commands.length} comandos · {db.events.length} eventos.</p>

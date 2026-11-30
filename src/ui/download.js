@@ -24,6 +24,16 @@ export function downloadAppointmentIcs(a) {
   downloadFile(`turno-${new Date(a.start).toISOString().slice(0, 10)}.ics`, ics, 'text/calendar;charset=utf-8')
 }
 
+/** CSV con separador «;» (Excel en español) y BOM para que respete los acentos. Mismas filas que la tabla. */
+export function downloadCsv(filename, headers, rows) {
+  const cell = (v) => {
+    const s = v === null || v === undefined ? '' : String(v)
+    return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const csv = [headers, ...rows].map((r) => r.map(cell).join(';')).join('\r\n')
+  downloadFile(filename, `﻿${csv}\r\n`, 'text/csv;charset=utf-8')
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
 /** Plan publicado como HTML autónomo, para el envío por descarga en el seguimiento online. */

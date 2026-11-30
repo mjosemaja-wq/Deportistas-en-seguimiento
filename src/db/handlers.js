@@ -12,6 +12,7 @@ import { agendaHandlers } from './handlers.agenda.js'
 import { billingHandlers } from './handlers.billing.js'
 import { catalogHandlers } from './handlers.catalog.js'
 import { clinicalHandlers } from './handlers.clinical.js'
+import { adminHandlers } from './handlers.admin.js'
 
 export { bookAppointment }
 
@@ -146,6 +147,7 @@ export const handlers = {
   ...billingHandlers,
   ...catalogHandlers,
   ...clinicalHandlers,
+  ...adminHandlers,
 }
 
 function transitionRequest(req, to, ctx, reason = null) {

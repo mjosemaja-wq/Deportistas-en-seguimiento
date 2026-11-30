@@ -5,9 +5,10 @@
 // impide guardar encima de un estado que otra pestaña cambió mientras tanto.
 import { clock } from '../engine/clock.js'
 import { buildSeed } from './seed.js'
+import { applySettings } from '../engine/catalog.js'
 
 const env = (typeof import.meta !== 'undefined' && import.meta.env) || {}
-export const STORAGE_KEY = env.VITE_STORAGE_KEY || 'pulso-seguimiento:v4'
+export const STORAGE_KEY = env.VITE_STORAGE_KEY || 'pulso-seguimiento:v5'
 const SESSION_KEY = `${STORAGE_KEY}:session`
 
 export class DomainError extends Error {
@@ -62,7 +63,10 @@ function writeRaw(state) {
   }
   cache = state
   cacheRaw = raw
+  applySettings(state.settings)
 }
+
+export const getStorage = () => storage
 
 /** Estado actual (solo lectura). Crea la semilla la primera vez. */
 export function getState() {
@@ -76,6 +80,7 @@ export function getState() {
   try {
     cache = JSON.parse(raw)
     cacheRaw = raw
+    applySettings(cache.settings)
   } catch {
     const seeded = buildSeed(clock.now())
     writeRaw(seeded)

@@ -17,6 +17,21 @@ export const CONFIG = {
   },
 }
 
+/** Reglas que dirección puede editar desde Configuración (con sus límites). */
+export const EDITABLE_RULES = {
+  cancelFreeHours: { label: 'Horas mínimas para cancelar sin cargo', min: 1, max: 72, unit: 'h' },
+  lateFeePct: { label: 'Cargo por ausencia o cancelación tardía', min: 0, max: 100, unit: '%' },
+  depositPct: { label: 'Seña tras dos ausencias seguidas', min: 0, max: 100, unit: '%' },
+  shareDays: { label: 'Días de lectura por interconsulta', min: 1, max: 30, unit: 'días' },
+  followUpDays: { label: 'Días sin medición para la alerta de seguimiento', min: 7, max: 365, unit: 'días' },
+}
+const DEFAULTS = { ...CONFIG }
+
+/** Aplica la configuración vigente guardada en la base. Los cálculos nuevos la usan; lo ya registrado no cambia. */
+export function applySettings(settings) {
+  for (const k of Object.keys(EDITABLE_RULES)) CONFIG[k] = typeof settings?.[k] === 'number' ? settings[k] : DEFAULTS[k]
+}
+
 export const ROLES = {
   direccion: 'Dirección',
   profesional: 'Profesional',
