@@ -4,7 +4,7 @@ Sistema para que un consultorio de nutrición deportiva y clínica reciba consul
 
 > **Todos los datos de salud son de ejemplo** (nombres, celulares, mediciones, valores). El sistema **no reemplaza el criterio profesional** y no da indicaciones automáticas: solo registra lo que decide el profesional. «Pulso Nutrición Deportiva» es el alias del negocio.
 
-- **Vista previa:** el enlace que figura en *Domains* del proyecto en Vercel (importado desde este repositorio).
+- **Vista previa:** https://deportistas-en-seguimiento.vercel.app (Vercel, desplegado desde la rama `main` de este repositorio). Pruebas adversas en vivo: https://deportistas-en-seguimiento.vercel.app/demo
 - **Stack:** React 18 + Vite + Tailwind CSS + React Router. Persistencia de la demo en `localStorage`.
 - **Especificación de dominio:** [`docs/dominio.md`](docs/dominio.md). **SQL para Supabase:** carpeta [`supabase/`](supabase).
 
