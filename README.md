@@ -1,0 +1,157 @@
+# Pulso Nutrición Deportiva · Deportistas en seguimiento
+
+Sistema para que un consultorio de nutrición deportiva reciba consultas, dé turnos, mida, arme planes y cobre cada prestación, con tres profesionales que comparten agenda, consultorios y pacientes.
+
+> **Demo con datos de ejemplo.** Todos los nombres, celulares, valores y mediciones son inventados. El sistema no da indicaciones automáticas: solo registra lo que decide el profesional. «Pulso Nutrición Deportiva» es el alias del negocio.
+
+- **Stack:** React 18 + Vite + Tailwind CSS + React Router.
+- **Persistencia:** `localStorage` del navegador (demo local, sin servicios externos). La capa `src/db` cumple el papel de la base: transacciones atómicas, permisos por rol, comandos idempotentes y eventos.
+- **Despliegue:** Vercel (ver abajo).
+
+## Estado por fases
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 1 | Modelo de datos, motor de reglas, base con comandos, semilla completa, sitio público, solicitud, ingreso, tablero de solicitudes, alta de paciente con primera consulta, listado de pacientes, portal (próximo turno, seña, saldo) | **Lista para revisar** |
+| 2 | Agenda por profesional y consultorio, reprogramar, cancelar, ausencias con cargo, seña, precios con vigencia, cobros con recibo y comprobante, anulaciones, WhatsApp y `.ics` | Pendiente |
+| 3 | Ficha clínica: historia y mediciones versionadas, evolución, planes (vigente / A revisar / histórico), interconsultas y registro de accesos, portal completo | Pendiente |
+| 4 | Informes y CSV conciliados, propuestas y ajustes, cierre de caja, pantalla de pruebas adversas | Pendiente |
+
+## Cuentas de prueba
+
+Contraseña de todas: `demo1234`. Ingreso en `/ingresar` (los botones de la derecha completan el formulario). Sin confirmación ni recuperación por correo.
+
+| Rol | Correo | Qué ve |
+|---|---|---|
+| Dirección médica | direccion@demo.ar | Todo, incluido el registro de accesos |
+| Profesional (antropometría) | camila@demo.ar | Sus pacientes asignados y los compartidos por interconsulta vigente |
+| Profesional (antropometría, plantas) | julieta@demo.ar | Ídem |
+| Recepción | recepcion@demo.ar | Solicitudes, agenda, pacientes y cobros; nunca la historia clínica |
+| Paciente (caso de aceptación, rugby) | tomas@demo.ar | Solo lo propio y publicado |
+| Paciente (running) | sofia@demo.ar | Solo lo propio y publicado |
+
+El registro público (`/registro`) no tiene campo de rol: la operación `auth.register` crea siempre un usuario `paciente`, aunque se le envíe otro rol.
+
+## Cómo correrlo
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # pruebas del motor de reglas y de la base
+npm run build    # genera dist/
+```
+
+`/demo` muestra el estado de las fases y permite **restablecer los datos de ejemplo**. Copiá `.env.example` a `.env` solo si querés cambiar la clave de almacenamiento.
+
+## Despliegue en Vercel
+
+1. En Vercel: **Add New → Project → Import** este repositorio.
+2. Framework: Vite (lo detecta solo). Build `npm run build`, salida `dist`. `vercel.json` ya incluye la reescritura para que las rutas de la SPA funcionen al recargar.
+3. No hace falta configurar variables de entorno.
+4. La URL de previsualización es la que aparece en **Domains** del proyecto.
+
+## Arquitectura
+
+```
+src/
+  engine/   reglas puras, sin React ni almacenamiento (reloj, dinero, catálogo, rules)
+  db/       "base de datos": store (transacciones), commands (RPC), handlers, policies (RLS), queries, seed, auth
+  ui/       componentes, hooks y layouts
+  pages/    pantallas públicas, del equipo y del portal
+```
+
+### Módulos y entidades
+
+Pacientes es el centro. Cada tabla tiene `id` y, si es editable, `rev` (revisión).
+
+| Módulo | Tablas | Relaciones |
+|---|---|---|
+| Usuarios | `users` (rol único), `professionals` (certificaciones) | `professionals.userId → users` |
+| Pacientes | `patients` (profesional asignado, deporte, objetivo, período) | `userId → users`, `professionalId → professionals` |
+| Solicitudes | `requests` | `patientId → patients` al convertirse |
+| Agenda | `appointments`, `services`, `prices`, `rooms` | turno → paciente, prestación, profesional, consultorio (null si online), `priceId` congelado |
+| Historia y mediciones | `history`, `measurements`, `notes` (internas) | versiones encadenadas por `groupId`, `supersedes`, `supersededBy` |
+| Planes | `plans` | una sola versión vigente por paciente |
+| Cobros | `movements` (`cargo`, `cobro`, `anulacion`), `closures` | `appointmentId`, `voidOf`; recibo correlativo `receiptNo` |
+| Accesos | `shares` (interconsultas con vencimiento), `accessLog` | paciente, profesional destino |
+| Trazabilidad | `commands`, `events`, `proposals` | evento → comando origen |
+
+### Dato editable, cálculo derivado e instantánea histórica
+
+- **Editable** (con `rev`): datos del paciente, estado de solicitud y turno, plan en borrador.
+- **Derivado** (nunca se guarda como contador): estado *Vencida*, saldo del paciente (cargos − cobros no anulados), ausencias seguidas, próximo recibo, seguimiento pendiente, valores derivados de cada medición (se calculan al guardar la versión y quedan con ella).
+- **Instantánea histórica**: precio congelado en el turno (`price`, `priceId`), totales del cierre de caja, versiones anteriores de mediciones, historia y planes, eventos con estado anterior y nuevo.
+
+### Transiciones válidas (`src/engine/catalog.js`)
+
+| Entidad | Desde → hacia |
+|---|---|
+| Solicitud | Nueva → Contactada, Agendada, Descartada · Contactada → Agendada, Descartada · *Vencida* = Nueva con 24 h sin respuesta (derivado, se puede seguir atendiendo) |
+| Turno | Reservado → Confirmado, Cancelado, Reprogramado, Ausente · Confirmado → Atendido, Ausente, Cancelado, Reprogramado · el resto son finales |
+| Plan | Borrador → Publicado · Publicado → A revisar, Histórico · A revisar → Histórico |
+
+### Reglas que nunca se rompen
+
+1. Un profesional no tiene dos turnos superpuestos; un consultorio tampoco. Los turnos online no ocupan consultorio. Cancelado y Reprogramado liberan el bloque.
+2. Un paciente sin primera consulta atendida solo puede reservar una primera consulta de 60 min.
+3. Antropometría solo con profesional certificado; antropometría y bioimpedancia nunca online; la bioimpedancia muestra la preparación.
+4. Solicitud sin respuesta a las 24 h → Vencida.
+5. Cancelar con más de 24 h: sin cargo. Con menos o ausencia: cargo del 50 %. Dos ausencias seguidas: seña del 50 % antes de confirmar.
+6. El precio se congela al agendar; un cambio con vigencia futura solo afecta turnos nuevos.
+7. Los cobros no se borran: la anulación marca el cobro, lo deja visible y corrige el saldo. Recibos correlativos desde 0001.
+8. Una sola versión vigente del plan; cambiar el período la marca «A revisar».
+9. Las mediciones se versionan; corregir crea una versión nueva y no toca planes ni cobros.
+10. Un profesional abre solo fichas asignadas o compartidas (7 días). Cada apertura queda registrada. Las notas internas nunca llegan al portal.
+
+## Consistencia (equivalente a la base)
+
+Toda operación que cambia estado es un **comando** `{ id, type, entityId, expectedRev, data }` que se ejecuta en `src/db/commands.js`:
+
+- **Actor:** sale de la sesión guardada, nunca del payload. Cada tipo de comando declara qué roles lo pueden ejecutar.
+- **Transacción:** `transact()` trabaja sobre una copia del estado y guarda todo junto (escritura de negocio + eventos + registro del comando). Si algo falla a mitad, no se guarda nada.
+- **Idempotencia:** se guarda la huella (`fingerprint`) de los datos. Mismo id + mismos datos → devuelve el resultado guardado sin otro efecto. Mismo id + otros datos → `IDEMPOTENCY_CONFLICT` sin escrituras.
+- **Revisión esperada:** si `expectedRev` no coincide con la revisión vigente → `STALE_REVISION`; el estado confirmado queda intacto y la pantalla ofrece «Actualizar datos».
+- **Concurrencia:** la validación del recurso (bloque libre) se hace dentro de la transacción contra el estado recién leído. En el navegador `localStorage` es síncrono, así que dos pestañas no pueden intercalar lectura y escritura; además `meta.dbRev` rechaza guardar sobre un estado que cambió (`CONCURRENT_WRITE`).
+- **Rechazos de negocio:** quedan registrados como comando `rechazado`, sin evento de dominio.
+- **Doble clic:** `useCommand` reusa el mismo id mientras los datos del formulario no cambien.
+
+> Sobre Supabase: el briefing lo pide, pero esta entrega usa `localStorage` por indicación del encargo de trabajo. `policies.js` y `handlers.js` están escritos como lo estarían las políticas RLS y las funciones RPC; las variables de Supabase en `.env.example` son solo nombres con valores de prueba.
+
+## Permisos (equivalente a RLS)
+
+`src/db/policies.js` define el acceso y `src/db/queries.js` filtra cada lectura. La interfaz nunca lee el estado sin pasar por esas consultas.
+
+| Dato | Dirección | Profesional | Recepción | Paciente |
+|---|---|---|---|---|
+| Solicitudes | Sí | No | Sí | No |
+| Datos administrativos y agenda | Todos | Asignados o con interconsulta vigente | Todos | Solo propios |
+| Historia, mediciones, notas | Todos | Asignados (total) o interconsulta (lectura) | **No** | Solo lo publicado, sin notas internas |
+| Registro de accesos | Sí | No | No | No |
+
+La vista pública de prestaciones (`publicServices`) expone solo nombre, duración, modalidad y precio vigente.
+
+## Fórmulas de las mediciones (`deriveMeasurement`)
+
+Unidades: peso en kg, talla y perímetros en cm, pliegues en mm. Redondeo a 1 decimal salvo el índice cintura/cadera (2).
+
+- IMC = peso / (talla en m)²
+- Σ6 pliegues = tríceps + subescapular + supraespinal + abdominal + muslo + pantorrilla
+- % grasa (Faulkner, 1968) = 5,783 + 0,153 × (tríceps + subescapular + supraespinal + abdominal)
+- % grasa por bioimpedancia = valor leído del equipo
+- Masa grasa (kg) = peso × % grasa / 100 · Masa libre de grasa = peso − masa grasa
+- Índice cintura/cadera = cintura / cadera
+
+Son cálculos descriptivos; no generan recomendaciones.
+
+## Semilla de ejemplo
+
+Se genera en la primera carga, alrededor de esa fecha, y es determinista. Incluye: 6 usuarios, 3 profesionales, 2 consultorios, 7 prestaciones con precios (y un aumento del control presencial con vigencia futura), 24 pacientes, 19 solicitudes (11 del fin de semana, varias vencidas), 70 turnos en unos dos meses sin superposiciones, 40 mediciones, 30 planes, 45 cobros con recibo desde 0001 (uno anulado), cargos por ausencia y cancelación tardía, 2 interconsultas (una vigente, una vencida), 6 comandos de antecedentes (5 aplicados con revisiones 0→5 sobre el paciente del caso de aceptación y 1 rechazado sin evento), 2 propuestas (pendiente y rechazada, con creador y decisor distintos), 1 cierre de caja y 1 propuesta de ajuste sin aplicar.
+
+**Caso de aceptación precargado:** Tomás Herrera (rugby, pretemporada) tiene dos ausencias seguidas con sus cargos del 50 % y su próximo control exige seña antes de confirmarse (se ve en su portal).
+
+## Pruebas
+
+`npm test` corre 31 pruebas con reloj fijo:
+
+- Motor: vencimiento a las 24 h, horario y bloques de 10 min, superposición de profesional y consultorio, primera vez, certificación, precio por vigencia, cargo del 50 %, seña tras dos ausencias, saldo con anulaciones, derivados y diferencias, seguimiento a 60 días.
+- Base: conteos de la semilla sin superposiciones; registro que siempre crea pacientes; filtros por rol; mismo id = un solo efecto; mismo id con otros datos = conflicto sin escrituras; revisión desactualizada; dos reservas del mismo bloque (una sola gana, sin paciente a medias); error simulado a mitad del procedimiento con rollback total y reintento exitoso.

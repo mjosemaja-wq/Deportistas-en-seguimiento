@@ -1,0 +1,79 @@
+// Configuración del dominio: estados, transiciones válidas y parámetros de ejemplo.
+// Todo lo que es "de ejemplo" en el briefing está concentrado acá.
+
+export const CONFIG = {
+  requestSlaHours: 24, // respuesta prometida a cada solicitud
+  cancelFreeHours: 24, // cancelar con más anticipación no genera cargo
+  lateFeePct: 50, // cargo por cancelación tardía o ausencia
+  depositPct: 50, // seña exigida tras dos ausencias seguidas
+  consecutiveNoShowsForDeposit: 2,
+  shareDays: 7, // lectura por interconsulta
+  followUpDays: 60, // sin medición en paciente activo -> seguimiento pendiente
+  blockMinutes: 10,
+  // 0 = domingo. Horario en minutos desde medianoche, hora local del consultorio.
+  hours: {
+    1: [9 * 60, 20 * 60], 2: [9 * 60, 20 * 60], 3: [9 * 60, 20 * 60],
+    4: [9 * 60, 20 * 60], 5: [9 * 60, 20 * 60], 6: [9 * 60, 13 * 60],
+  },
+}
+
+export const ROLES = {
+  direccion: 'Dirección',
+  profesional: 'Profesional',
+  recepcion: 'Recepción',
+  paciente: 'Paciente',
+}
+
+export const REQUEST_STATES = ['Nueva', 'Contactada', 'Agendada', 'Vencida', 'Descartada']
+// "Vencida" no se guarda: se deriva de Nueva + 24 h sin respuesta (ver requestStatus).
+export const REQUEST_TRANSITIONS = {
+  Nueva: ['Contactada', 'Agendada', 'Descartada'],
+  Contactada: ['Agendada', 'Descartada'],
+  Agendada: [],
+  Descartada: [],
+}
+
+export const APPOINTMENT_STATES = ['Reservado', 'Confirmado', 'Atendido', 'Ausente', 'Cancelado', 'Reprogramado']
+export const APPOINTMENT_TRANSITIONS = {
+  Reservado: ['Confirmado', 'Cancelado', 'Reprogramado', 'Ausente'],
+  Confirmado: ['Atendido', 'Ausente', 'Cancelado', 'Reprogramado'],
+  Atendido: [],
+  Ausente: [],
+  Cancelado: [],
+  Reprogramado: [],
+}
+/** Estados que ocupan el bloque del profesional y del consultorio. */
+export const OCCUPYING_STATES = ['Reservado', 'Confirmado', 'Atendido', 'Ausente']
+
+export const PLAN_STATES = ['Borrador', 'Publicado', 'A revisar', 'Histórico']
+export const PLAN_TRANSITIONS = {
+  Borrador: ['Publicado'],
+  Publicado: ['A revisar', 'Histórico'],
+  'A revisar': ['Histórico'],
+  Histórico: [],
+}
+/** Versión vigente = la que ve el paciente en su portal. */
+export const CURRENT_PLAN_STATES = ['Publicado', 'A revisar']
+
+export const SEASONS = {
+  pretemporada: 'Pretemporada',
+  competencia: 'Competencia',
+  transicion: 'Transición',
+}
+
+export const SERVICE_KINDS = {
+  primera: 'Primera consulta',
+  control: 'Control',
+  antropometria: 'Antropometría',
+  bioimpedancia: 'Bioimpedancia',
+}
+
+export const CERTIFICATIONS = { antropometria: 'Antropometría con protocolo de pliegues' }
+
+export const BIOIMPEDANCE_PREP =
+  'Para la bioimpedancia: vení con 3 horas de ayuno, sin actividad física intensa en las 12 horas previas, ' +
+  'sin cafeína ni alcohol el día anterior y con la vejiga vacía. Indicación de ejemplo.'
+
+export function canTransition(table, from, to) {
+  return (table[from] || []).includes(to)
+}
