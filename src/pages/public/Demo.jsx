@@ -9,23 +9,31 @@ const PHASES = [
     'Modelo de datos completo y semilla: 24 pacientes, 70 turnos, 40 mediciones, 30 planes, 45 cobros, 6 comandos, propuestas y un cierre.',
     'Motor de reglas fuera de la interfaz con reloj fijo en pruebas (agenda, precios, cargos, seña, vencimiento, derivados).',
     'Base sobre localStorage con transacciones atómicas, id de comando, revisión esperada y eventos.',
-    'Sitio público, formulario de consulta, ingreso con cuentas de prueba y registro que siempre crea pacientes.',
-    'Tablero de solicitudes por antigüedad con Vencida a las 24 h; convertir en paciente y reservar la primera consulta en una sola operación.',
-    'Listado de pacientes filtrado por rol y portal del paciente con su próximo turno.',
+    'Inicio público con las cuatro prestaciones, primera consulta, modalidades, reintegro sin convenios y «Solicitar consulta» visible sin scroll.',
+    'Solicitud en 3 pasos: prestación y modalidad, franja horaria y datos con celular de 10 dígitos validado.',
+    'Ingreso con cuentas de prueba, redirección por rol y registro que siempre crea pacientes.',
+    'Bandeja de solicitudes por antigüedad con Vencida a las 24 h; convertir en paciente y reservar la primera consulta en una sola operación.',
+    'Listado de pacientes filtrado por rol y portal del paciente con su próximo turno, seña pendiente y saldo.',
   ] },
-  { n: 2, title: 'Agenda, turnos y cobros', status: 'Pendiente', items: [
-    'Agenda por profesional y consultorio, reprogramar, cancelar, ausencia con cargo y seña obligatoria.',
-    'Precios con vigencia, cobros con recibo correlativo, comprobante para reintegro, anulaciones.',
-    'Recordatorio por WhatsApp con texto armado y descarga .ics.',
+  { n: 2, title: 'Agenda, turnos, cobros y catálogo', status: 'Pendiente', items: [
+    'Agenda diaria y semanal por profesional y por consultorio, presencial y online, bloqueos con motivo y reprogramación validada.',
+    'Cancelación con aviso de cargo, ausencias con cargo del 50 % y seña obligatoria tras dos ausencias.',
+    'Cobros por prestación con medio y monto, recibo correlativo, comprobante para reintegro y anulación con motivo.',
+    'Cuenta del paciente: prestaciones sin cobrar, cargos y saldo, recordatorio por WhatsApp y descarga .ics.',
+    'Prestaciones y consultorios: alta, edición y baja, con duración, modalidad, precio con vigencia, requisitos y horario.',
   ] },
-  { n: 3, title: 'Ficha clínica, mediciones, planes y accesos', status: 'Pendiente', items: [
-    'Historia y mediciones versionadas con gráficos de evolución; corrección que conserva versión.',
-    'Planes con una sola versión vigente, «A revisar» al cambiar de temporada.',
-    'Interconsulta por 7 días, registro de aperturas y portal completo del paciente.',
+  { n: 3, title: 'Ficha, historia, mediciones, planes y accesos', status: 'Pendiente', items: [
+    'Ficha con datos, deporte, nivel, objetivo, período, profesional y línea de tiempo de prestaciones.',
+    'Historia por secciones (clínica, alimentaria, deportiva y entrenamiento) con versiones y notas internas.',
+    'Mediciones de antropometría (pliegues, perímetros, diámetros) y bioimpedancia con rangos, derivados, comparación y corrección versionada.',
+    'Planes por período con energía diaria, g/kg de proteína y carbohidratos, plantilla de comidas, versiones y publicación.',
+    'Seguimiento online, interconsulta que vence, registro de aperturas y portal «Mi seguimiento» completo con gráfico y comprobantes.',
   ] },
-  { n: 4, title: 'Informes, conciliación y pruebas adversas', status: 'Pendiente', items: [
-    'Ingresos, tiempo de respuesta y seguimiento pendiente con CSV que concilia.',
-    'Propuestas y ajustes vinculados, cierre de caja, pantalla de pruebas de concurrencia y rollback.',
+  { n: 4, title: 'Informes, configuración, auditoría y entrega', status: 'Pendiente', items: [
+    'Informes con filtro de fechas y CSV: ocupación, prestaciones por tipo, ingresos por mes, ausentismo, tiempo de respuesta y pacientes sin medición reciente.',
+    'Configuración: alta de personal con rol y certificaciones, reglas editables y registro de auditoría.',
+    'Propuestas y ajustes vinculados, cierre de caja y pantalla de pruebas de concurrencia y rollback.',
+    'Archivos SQL de referencia (esquema, RLS y datos), especificación de dominio y README final con recorrido y conciliación.',
   ] },
 ]
 

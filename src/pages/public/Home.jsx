@@ -5,10 +5,10 @@ import { formatARS } from '../../engine/money.js'
 
 // Texto comercial de cada línea (contenido del sitio, no datos de la base).
 const LINES = [
-  { icon: 'run', title: 'Nutrición deportiva', text: 'Para deportistas recreativos o competitivos: consulta, plan alimentario y antropometría.', services: ['Primera consulta deportiva', 'Control presencial'] },
-  { icon: 'clipboard', title: 'Nutrición clínica', text: 'Sobrepeso, diabetes, hipertensión, tiroides y otras condiciones: anamnesis, bioimpedancia y plan.', services: ['Primera consulta clínica', 'Bioimpedancia'] },
-  { icon: 'scale', title: 'Antropometría', text: 'Evaluación de composición corporal sola, con protocolo de pliegues y perímetros.', services: ['Antropometría'] },
-  { icon: 'video', title: 'Consulta online', text: 'Primera consulta o control por videollamada, con el plan por descarga y seguimiento remoto.', services: ['Primera consulta online', 'Control online'] },
+  { key: 'deportiva', icon: 'run', title: 'Nutrición deportiva', text: 'Para deportistas recreativos o competitivos: consulta, plan alimentario y antropometría.', services: ['Primera consulta deportiva', 'Control presencial'] },
+  { key: 'clinica', icon: 'clipboard', title: 'Nutrición clínica', text: 'Sobrepeso, diabetes, hipertensión, tiroides y otras condiciones: anamnesis, bioimpedancia y plan.', services: ['Primera consulta clínica', 'Bioimpedancia'] },
+  { key: 'antropometria', icon: 'scale', title: 'Antropometría', text: 'Evaluación de composición corporal sola, con protocolo de pliegues y perímetros.', services: ['Antropometría'] },
+  { key: 'online', icon: 'video', title: 'Consulta online', text: 'Primera consulta o control por videollamada, con el plan por descarga y seguimiento remoto.', services: ['Primera consulta online', 'Control online'] },
 ]
 
 const STEPS = [
@@ -45,7 +45,7 @@ export default function Home() {
           <h1 className="mt-4 max-w-xl text-3xl font-extrabold leading-tight text-white sm:text-5xl">Tu rendimiento, medido y acompañado.</h1>
           <p className="mt-4 max-w-lg text-base text-white/85 sm:text-lg">Nutrición deportiva y clínica con mediciones que podés seguir mes a mes. Presencial o online.</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Button to="/solicitud" size="lg" variant="accent">Dejá tu consulta</Button>
+            <Button to="/solicitud" size="lg" variant="accent">Solicitar consulta</Button>
             <Button href="#prestaciones" size="lg" variant="onDark">Ver prestaciones</Button>
           </div>
         </div>
@@ -73,10 +73,31 @@ export default function Home() {
                   </li>
                 ))}
               </ul>
+              <Button to={`/solicitud?prestacion=${l.key}`} variant="secondary" size="sm" className="mt-4 self-start">Solicitar {l.title.toLowerCase()}</Button>
             </article>
           ))}
         </div>
-        <p className="mt-4 text-xs text-tinta/60">Valores de ejemplo en pesos argentinos. No trabajamos con convenios: te damos un comprobante para que pidas el reintegro.</p>
+        <p className="mt-4 text-xs text-tinta/60">Valores de ejemplo en pesos argentinos.</p>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 pb-14">
+        <div className="grid gap-4 md:grid-cols-3">
+          <article className="card p-5">
+            <span className="inline-flex rounded-xl bg-verde p-2.5 text-white"><Icon name="clipboard" className="h-6 w-6" /></span>
+            <h2 className="mt-3 text-lg font-bold">Cómo es la primera consulta</h2>
+            <p className="mt-2 text-sm text-tinta/80">Dura 60 minutos. Repasamos tu historia clínica, alimentaria y deportiva, te medimos y diseñamos tu plan. Es el punto de partida: después siguen los controles.</p>
+          </article>
+          <article className="card p-5">
+            <span className="inline-flex rounded-xl bg-azul p-2.5 text-white"><Icon name="video" className="h-6 w-6" /></span>
+            <h2 className="mt-3 text-lg font-bold">Presencial u online</h2>
+            <p className="mt-2 text-sm text-tinta/80">Presencial en Belgrano, en dos consultorios. Online por videollamada, con el plan para descargar y seguimiento remoto. La antropometría y la bioimpedancia son solo presenciales.</p>
+          </article>
+          <article className="card p-5">
+            <span className="inline-flex rounded-xl bg-ambar p-2.5 text-tinta"><Icon name="receipt" className="h-6 w-6" /></span>
+            <h2 className="mt-3 text-lg font-bold">Reintegro sin convenios</h2>
+            <p className="mt-2 text-sm text-tinta/80">No trabajamos con prepagas ni obras sociales. Cada cobro trae un comprobante con la prestación, la fecha y el profesional, para que pidas el reintegro. Lo descargás desde tu portal.</p>
+          </article>
+        </div>
       </section>
 
       <section id="como-funciona" className="scroll-mt-20 bg-white">
@@ -118,7 +139,7 @@ export default function Home() {
             <h2 className="text-2xl font-bold text-white">¿Entrenás para algo?</h2>
             <p className="mt-1 text-white/85">Contanos qué deporte hacés y te respondemos en el día.</p>
           </div>
-          <Button to="/solicitud" size="lg" variant="accent">Dejá tu consulta</Button>
+          <Button to="/solicitud" size="lg" variant="accent">Solicitar consulta</Button>
         </div>
       </section>
     </>

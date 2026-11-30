@@ -12,10 +12,10 @@ Sistema para que un consultorio de nutrición deportiva reciba consultas, dé tu
 
 | Fase | Contenido | Estado |
 |---|---|---|
-| 1 | Modelo de datos, motor de reglas, base con comandos, semilla completa, sitio público, solicitud, ingreso, tablero de solicitudes, alta de paciente con primera consulta, listado de pacientes, portal (próximo turno, seña, saldo) | **Lista para revisar** |
-| 2 | Agenda por profesional y consultorio, reprogramar, cancelar, ausencias con cargo, seña, precios con vigencia, cobros con recibo y comprobante, anulaciones, WhatsApp y `.ics` | Pendiente |
-| 3 | Ficha clínica: historia y mediciones versionadas, evolución, planes (vigente / A revisar / histórico), interconsultas y registro de accesos, portal completo | Pendiente |
-| 4 | Informes y CSV conciliados, propuestas y ajustes, cierre de caja, pantalla de pruebas adversas | Pendiente |
+| 1 | Modelo de datos, motor de reglas, base con comandos y semilla completa. Inicio público (cuatro prestaciones, primera consulta, modalidades, reintegro, «Solicitar consulta» sin scroll), solicitud en 3 pasos con celular de 10 dígitos, ingreso por rol, bandeja de solicitudes con vencidas, alta de paciente con primera consulta, listado de pacientes y portal (próximo turno, seña, saldo) | **Lista para revisar** |
+| 2 | Agenda diaria y semanal por profesional y consultorio con bloqueos y reprogramación; cancelación con aviso de cargo, ausencias y seña; cobros con recibo, comprobante y anulación; cuenta del paciente con WhatsApp y `.ics`; ABM de prestaciones (precio con vigencia) y consultorios | Pendiente |
+| 3 | Ficha con línea de tiempo; historia por secciones con versiones y notas internas; mediciones (pliegues, perímetros, diámetros, bioimpedancia) con rangos, derivados, comparación y corrección versionada; planes con energía y g/kg; seguimiento online; interconsultas y registro de aperturas; portal «Mi seguimiento» completo | Pendiente |
+| 4 | Informes con filtro y CSV (ocupación, prestaciones, ingresos, ausentismo, respuesta, sin medición); configuración de personal y reglas; auditoría; propuestas, ajustes y cierre; archivos SQL de referencia; especificación de dominio y README final | Pendiente |
 
 ## Cuentas de prueba
 
@@ -145,13 +145,14 @@ Son cálculos descriptivos; no generan recomendaciones.
 
 ## Semilla de ejemplo
 
-Se genera en la primera carga, alrededor de esa fecha, y es determinista. Incluye: 6 usuarios, 3 profesionales, 2 consultorios, 7 prestaciones con precios (y un aumento del control presencial con vigencia futura), 24 pacientes, 19 solicitudes (11 del fin de semana, varias vencidas), 70 turnos en unos dos meses sin superposiciones, 40 mediciones, 30 planes, 45 cobros con recibo desde 0001 (uno anulado), cargos por ausencia y cancelación tardía, 2 interconsultas (una vigente, una vencida), 6 comandos de antecedentes (5 aplicados con revisiones 0→5 sobre el paciente del caso de aceptación y 1 rechazado sin evento), 2 propuestas (pendiente y rechazada, con creador y decisor distintos), 1 cierre de caja y 1 propuesta de ajuste sin aplicar.
+Se genera en la primera carga, alrededor de esa fecha, y es determinista. Incluye: 6 usuarios, 3 profesionales, 2 consultorios, 7 prestaciones con precios (y un aumento del control presencial con vigencia futura), 24 pacientes con deporte, nivel y período, 12 solicitudes en todos los estados (4 nuevas, 3 vencidas, 2 contactadas, 2 agendadas, 1 descartada), 70 turnos en unos dos meses sin superposiciones, 40 mediciones, 30 planes, 45 cobros con recibo desde 0001 (uno anulado), cargos por ausencia y cancelación tardía, 2 interconsultas (una activa que vence en 2 días y una vencida), 6 comandos de antecedentes (5 aplicados con revisiones 0→5 sobre el paciente del caso de aceptación y 1 rechazado sin evento), 2 propuestas (pendiente y rechazada, con creador y decisor distintos), 1 cierre de caja y 1 propuesta de ajuste sin aplicar.
 
 **Caso de aceptación precargado:** Tomás Herrera (rugby, pretemporada) tiene dos ausencias seguidas con sus cargos del 50 % y su próximo control exige seña antes de confirmarse (se ve en su portal).
 
 ## Pruebas
 
-`npm test` corre 31 pruebas con reloj fijo:
+`npm test` corre 36 pruebas con reloj fijo (resultado observado: 36 aprobadas):
 
+- Celular: normalización a 10 dígitos (+54 9, 54, 0 inicial), rechazo de números cortos o con 15, enlace de WhatsApp.
 - Motor: vencimiento a las 24 h, horario y bloques de 10 min, superposición de profesional y consultorio, primera vez, certificación, precio por vigencia, cargo del 50 %, seña tras dos ausencias, saldo con anulaciones, derivados y diferencias, seguimiento a 60 días.
-- Base: conteos de la semilla sin superposiciones; registro que siempre crea pacientes; filtros por rol; mismo id = un solo efecto; mismo id con otros datos = conflicto sin escrituras; revisión desactualizada; dos reservas del mismo bloque (una sola gana, sin paciente a medias); error simulado a mitad del procedimiento con rollback total y reintento exitoso.
+- Base: conteos de la semilla sin superposiciones, 12 solicitudes en los cinco estados e interconsulta que vence en 2 días; validación de la solicitud sin escrituras; registro que siempre crea pacientes; filtros por rol; mismo id = un solo efecto; mismo id con otros datos = conflicto sin escrituras; revisión desactualizada; dos reservas del mismo bloque (una sola gana, sin paciente a medias); error simulado a mitad del procedimiento con rollback total y reintento exitoso.

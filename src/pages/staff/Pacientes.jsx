@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Badge, Card, Empty, PageTitle } from '../../ui/components.jsx'
 import { useDb, useNow, useUser } from '../../ui/hooks.js'
 import { listPatients } from '../../db/queries.js'
-import { SEASONS } from '../../engine/catalog.js'
+import { SEASONS, LEVELS } from '../../engine/catalog.js'
 import { formatDate, formatTime } from '../../engine/clock.js'
 import { formatARS } from '../../engine/money.js'
 
@@ -42,7 +42,7 @@ export default function Pacientes() {
               <li key={p.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-center sm:px-6">
                 <div className="min-w-0">
                   <p className="font-semibold">{p.name} {p.viaShare && <Badge className="ml-1">Interconsulta</Badge>}</p>
-                  <p className="truncate text-sm text-tinta/70">{p.sport || 'Sin deporte'} · {p.objective || 'Sin objetivo cargado'}</p>
+                  <p className="truncate text-sm text-tinta/70">{p.sport || 'Sin deporte'}{p.level ? ` (${LEVELS[p.level]})` : ''} · {p.objective || 'Sin objetivo cargado'}</p>
                 </div>
                 <div className="text-sm">
                   <p>{p.professionalName}</p>

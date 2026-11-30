@@ -4,14 +4,14 @@ import { DomainError } from './store.js'
 import { hashPassword } from './seed.js'
 import { newId } from '../engine/hash.js'
 import { MIN, toMs, iso } from '../engine/clock.js'
-import { canTransition, REQUEST_TRANSITIONS, SEASONS } from '../engine/catalog.js'
+import { canTransition, REQUEST_TRANSITIONS, SEASONS, SERVICE_LINES, TIME_SLOTS, LEVELS } from '../engine/catalog.js'
+import { normalizePhone } from '../engine/phone.js'
 import { validateBooking, firstFreeRoom, priceAt, depositRequired, requestStatus } from '../engine/rules.js'
 import { canManageRequests, professionalIdOf } from './policies.js'
 
 const STAFF_FRONT = ['recepcion', 'direccion']
 
 const clean = (s, max = 300) => (typeof s === 'string' ? s.trim().slice(0, max) : '')
-const PHONE_RE = /^[+\d][\d\s-]{7,20}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function invalid(fields) {
@@ -24,6 +24,8 @@ function find(list, id, what) {
   if (!row) throw new DomainError('NOT_FOUND', `No encontramos ${what}. Actualizá la pantalla.`)
   return row
 }
+
+const isFullName = (s) => clean(s, 80).split(/\s+/).filter((w) => w.length >= 2).length >= 2
 
 const snapshot = (row, keys) => (row ? Object.fromEntries(keys.map((k) => [k, row[k]])) : null)
 
@@ -60,11 +62,12 @@ export function bookAppointment(db, ctx, input) {
 
 function validatePatientInput(p, db) {
   const fields = {}
-  if (clean(p.name, 80).length < 3) fields.name = 'Escribí nombre y apellido.'
-  if (!PHONE_RE.test(clean(p.phone, 30))) fields.phone = 'Revisá el celular: solo números, espacios o guiones.'
+  if (!isFullName(p.name)) fields.name = 'Escribí nombre y apellido.'
+  if (!normalizePhone(p.phone)) fields.phone = 'El celular tiene que tener 10 dígitos: código de área sin 0 y número sin 15.'
   if (!clean(p.sport, 60)) fields.sport = 'Contanos qué deporte o actividad hace.'
   if (!clean(p.objective, 200)) fields.objective = 'Escribí el objetivo de la consulta.'
   if (p.season && !SEASONS[p.season]) fields.season = 'Elegí un período de temporada válido.'
+  if (p.level && !LEVELS[p.level]) fields.level = 'Elegí un nivel válido.'
   if (!db.professionals.some((x) => x.id === p.professionalId)) fields.professionalId = 'Asigná un profesional.'
   if (Object.keys(fields).length) invalid(fields)
 }
@@ -80,14 +83,14 @@ export const handlers = {
       if (clean(d.name, 80).length < 3) fields.name = 'Escribí tu nombre y apellido.'
       if (!EMAIL_RE.test(email)) fields.email = 'Revisá el correo.'
       if (typeof d.password !== 'string' || d.password.length < 8) fields.password = 'La contraseña necesita al menos 8 caracteres.'
-      if (d.phone && !PHONE_RE.test(clean(d.phone, 30))) fields.phone = 'Revisá el celular.'
+      if (d.phone && !normalizePhone(d.phone)) fields.phone = 'El celular tiene que tener 10 dígitos.'
       if (Object.keys(fields).length) invalid(fields)
       if (db.users.some((u) => u.email === email)) throw new DomainError('EMAIL_TAKEN', 'Ya hay una cuenta con ese correo. Ingresá con tu contraseña.', { fields: { email: 'Ya registrado.' } })
       const user = { id: newId('u'), email, role: 'paciente', name: clean(d.name, 80), passwordHash: hashPassword(d.password), createdAt: ctx.nowIso }
       db.users.push(user)
       const patient = {
-        id: newId('pac'), userId: user.id, name: user.name, phone: clean(d.phone, 30) || null, email, birthYear: null, sport: clean(d.sport, 60) || null,
-        objective: null, season: null, onlineOnly: false, city: null, professionalId: null, status: 'activo', createdAt: ctx.nowIso, rev: 1,
+        id: newId('pac'), userId: user.id, name: user.name, phone: normalizePhone(d.phone), email, birthYear: null, sport: clean(d.sport, 60) || null,
+        objective: null, season: null, level: null, onlineOnly: false, city: null, professionalId: null, status: 'activo', createdAt: ctx.nowIso, rev: 1,
       }
       db.patients.push(patient)
       ctx.emit('user', user.id, null, { role: 'paciente' }, 'Registro público de paciente')
@@ -101,17 +104,25 @@ export const handlers = {
     run(db, ctx) {
       const d = ctx.data
       const fields = {}
-      if (clean(d.name, 80).length < 3) fields.name = 'Escribí tu nombre y apellido.'
-      if (!PHONE_RE.test(clean(d.phone, 30))) fields.phone = 'Dejanos un celular válido para responderte.'
+      // Paso 1: prestación y modalidad
+      if (!SERVICE_LINES[d.serviceLine]) fields.serviceLine = 'Elegí una prestación.'
+      if (!['presencial', 'online'].includes(d.modality)) fields.modality = 'Elegí presencial u online.'
+      else if (d.serviceLine === 'online' && d.modality !== 'online') fields.modality = 'La consulta online es por videollamada.'
+      else if (d.serviceLine === 'antropometria' && d.modality !== 'presencial') fields.modality = 'La antropometría es solo presencial.'
+      // Paso 2: franja horaria
+      if (!TIME_SLOTS[d.timeSlot]) fields.timeSlot = 'Elegí una franja horaria.'
+      // Paso 3: datos
+      if (!isFullName(d.name)) fields.name = 'Escribí tu nombre y apellido.'
+      if (!normalizePhone(d.phone)) fields.phone = 'El celular tiene que tener 10 dígitos: código de área sin 0 y número sin 15. Ej.: 11 5555 1234.'
       if (d.email && !EMAIL_RE.test(clean(d.email, 120))) fields.email = 'Revisá el correo o dejalo vacío.'
       if (!clean(d.sport, 60)) fields.sport = 'Contanos qué deporte hacés.'
-      if (clean(d.message, 600).length < 5) fields.message = 'Contanos en pocas palabras qué buscás.'
-      if (!['presencial', 'online'].includes(d.modality)) fields.modality = 'Elegí presencial u online.'
       if (!d.consent) fields.consent = 'Necesitamos tu conformidad para usar estos datos y responderte.'
       if (Object.keys(fields).length) invalid(fields)
+      const message = clean(d.message, 600) || `Consulta por ${SERVICE_LINES[d.serviceLine].toLowerCase()}`
       const req = {
-        id: newId('sol'), name: clean(d.name, 80), phone: clean(d.phone, 30), email: clean(d.email, 120) || null, sport: clean(d.sport, 60),
-        objective: clean(d.message, 600), modality: d.modality, message: clean(d.message, 600), createdAt: ctx.nowIso, status: 'Nueva',
+        id: newId('sol'), name: clean(d.name, 80), phone: normalizePhone(d.phone), email: clean(d.email, 120) || null, sport: clean(d.sport, 60),
+        serviceLine: d.serviceLine, timeSlot: d.timeSlot,
+        objective: message, modality: d.modality, message, createdAt: ctx.nowIso, status: 'Nueva',
         respondedAt: null, respondedBy: null, patientId: null, discardReason: null, contactNote: null, rev: 1,
       }
       db.requests.push(req)
@@ -154,8 +165,8 @@ export const handlers = {
       const p = ctx.data.patient || {}
       validatePatientInput(p, db)
       const patient = {
-        id: newId('pac'), userId: null, name: clean(p.name, 80), phone: clean(p.phone, 30), email: req.email, birthYear: null,
-        sport: clean(p.sport, 60), objective: clean(p.objective, 200), season: p.season || null, onlineOnly: !!p.onlineOnly, city: clean(p.city, 60) || null,
+        id: newId('pac'), userId: null, name: clean(p.name, 80), phone: normalizePhone(p.phone), email: req.email, birthYear: null,
+        sport: clean(p.sport, 60), objective: clean(p.objective, 200), season: p.season || null, level: p.level || null, onlineOnly: !!p.onlineOnly, city: clean(p.city, 60) || null,
         professionalId: p.professionalId, status: 'activo', createdAt: ctx.nowIso, rev: 1,
       }
       db.patients.push(patient)

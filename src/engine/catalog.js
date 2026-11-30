@@ -61,6 +61,28 @@ export const SEASONS = {
   transicion: 'Transición',
 }
 
+/** Las cuatro prestaciones del sitio público. */
+export const SERVICE_LINES = {
+  deportiva: 'Nutrición deportiva',
+  clinica: 'Nutrición clínica',
+  antropometria: 'Antropometría',
+  online: 'Consulta online',
+}
+
+/** Franja horaria preferida que deja la persona en la solicitud. */
+export const TIME_SLOTS = {
+  manana: 'Mañana (9 a 13)',
+  tarde: 'Tarde (13 a 17)',
+  ultima: 'Última hora (17 a 20)',
+  sabado: 'Sábado (9 a 13)',
+}
+
+export const LEVELS = {
+  recreativo: 'Recreativo',
+  competitivo: 'Competitivo',
+  alto: 'Alto rendimiento',
+}
+
 export const SERVICE_KINDS = {
   primera: 'Primera consulta',
   control: 'Control',

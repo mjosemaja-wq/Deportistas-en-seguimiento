@@ -14,7 +14,9 @@ const ITEMS = [
   { to: '/equipo/proximamente/cobros', label: 'Cobros', icon: 'receipt', phase: 2, roles: ['recepcion', 'direccion'] },
   { to: '/equipo/proximamente/mediciones', label: 'Mediciones y planes', icon: 'scale', phase: 3, roles: ['profesional', 'direccion'] },
   { to: '/equipo/proximamente/accesos', label: 'Registro de accesos', icon: 'shield', phase: 3, roles: ['direccion'] },
+  { to: '/equipo/proximamente/prestaciones', label: 'Prestaciones y consultorios', icon: 'clipboard', phase: 2, roles: ['direccion'] },
   { to: '/equipo/proximamente/informes', label: 'Informes', icon: 'chart', phase: 4, roles: ['recepcion', 'direccion'] },
+  { to: '/equipo/proximamente/configuracion', label: 'Configuración y usuarios', icon: 'users', phase: 4, roles: ['direccion'] },
 ]
 
 export default function StaffLayout() {

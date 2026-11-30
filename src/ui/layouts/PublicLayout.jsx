@@ -27,7 +27,7 @@ export default function PublicLayout() {
             {user
               ? <Button to={homeFor(user.role)} variant="secondary" size="sm" className="hidden sm:inline-flex">Mi espacio</Button>
               : <Button to="/ingresar" variant="secondary" size="sm" className="hidden sm:inline-flex">Ingresar</Button>}
-            <Button to="/solicitud" size="sm" className="whitespace-nowrap">Dejá tu consulta</Button>
+            <Button to="/solicitud" size="sm" className="whitespace-nowrap">Solicitar consulta</Button>
             <button type="button" className="rounded-lg p-2 text-azul md:hidden" aria-expanded={open} aria-controls="menu-movil" onClick={() => setOpen(!open)}>
               <Icon name={open ? 'close' : 'menu'} /><span className="sr-only">Menú</span>
             </button>

@@ -55,6 +55,17 @@ describe('semilla', () => {
     for (const p of db.plans.filter((x) => ['Publicado', 'A revisar'].includes(x.status))) perPatient[p.patientId] = (perPatient[p.patientId] || 0) + 1
     expect(Math.max(...Object.values(perPatient))).toBe(1)
   })
+  it('12 solicitudes en todos los estados y una interconsulta activa que vence en 2 días', () => {
+    const db = getState()
+    expect(db.requests).toHaveLength(12)
+    const u = db.users.find((x) => x.id === 'u-rec')
+    const states = new Set(listRequests(db, u, NOW).map((r) => r.displayStatus))
+    expect([...states].sort()).toEqual(['Agendada', 'Contactada', 'Descartada', 'Nueva', 'Vencida'])
+    const active = db.shares.filter((s) => new Date(s.expiresAt).getTime() > NOW)
+    expect(active).toHaveLength(1)
+    expect(new Date(active[0].expiresAt).getTime() - NOW).toBe(2 * DAY)
+    expect(db.patients.every((p) => /^\d{10}$/.test(p.phone))).toBe(true)
+  })
   it('caso de aceptación: el jugador tiene dos ausencias seguidas y el próximo turno exige seña', () => {
     const db = getState()
     expect(depositRequired(db.appointments, 'pac-01')).toBe(true)
@@ -93,6 +104,13 @@ describe('registro y permisos', () => {
     expect(pro1.some((p) => p.id === 'pac-12')).toBe(false) // interconsulta vencida
     expect(listRequests(db, u('u-pac1'), NOW)).toEqual([])
     expect(listRequests(db, u('u-pro1'), NOW)).toEqual([])
+  })
+  it('la solicitud valida celular de 10 dígitos, nombre completo y modalidad posible, sin escribir nada', () => {
+    const snap = snapshot()
+    const e = expectError(() => execute({ id: 'cmd-bad', type: 'request.create', data: { serviceLine: 'antropometria', modality: 'online', timeSlot: 'manana', name: 'Ana', phone: '15 1234', sport: 'Hockey', consent: true } }), 'VALIDATION')
+    expect(Object.keys(e.details.fields).sort()).toEqual(['modality', 'name', 'phone'])
+    // el rechazo queda registrado como comando rechazado, pero no se crea ninguna solicitud
+    expect(getState().requests).toHaveLength(JSON.parse(snap).requests.length)
   })
   it('un paciente no puede ejecutar operaciones de recepción', () => {
     as('u-pac1')
@@ -163,7 +181,8 @@ describe('consistencia de comandos', () => {
     as('u-rec')
     const db = getState()
     const u = db.users.find((x) => x.id === 'u-rec')
-    const req = execute({ id: 'cmd-new', type: 'request.create', data: { name: 'Nueva Persona', phone: '+54 9 11 5000-0000', sport: 'Running', message: 'Quiero una consulta', modality: 'presencial', consent: true } })
+    const req = execute({ id: 'cmd-new', type: 'request.create', data: { serviceLine: 'deportiva', modality: 'presencial', timeSlot: 'tarde', name: 'Nueva Persona', phone: '+54 9 11 5000-0000', sport: 'Running', consent: true } })
+    expect(getState().requests.find((r) => r.id === req.entityId).phone).toBe('1150000000')
     expect(listRequests(getState(), u, NOW).find((r) => r.id === req.entityId).displayStatus).toBe('Nueva')
     expect(listRequests(getState(), u, NOW + 24 * HOUR).find((r) => r.id === req.entityId).displayStatus).toBe('Vencida')
     expect(listRequests(getState(), u, NOW + DAY).length).toBeGreaterThan(0)

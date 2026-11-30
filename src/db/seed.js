@@ -88,18 +88,16 @@ const PATIENTS = [
   ['Renata Aguirre', 'Natación recreativa', 'Bajar de peso con sobrepeso', null, 'pro-dir', 'cli', 'CABA'],
 ]
 
-const REQUEST_NEW = [
-  ['Ana Quiroga', 'Running', 'Preparo mi primera maratón y quiero llegar bien', 'presencial', 2],
-  ['Rodrigo Paz', 'Rugby', 'Estoy en pretemporada y necesito subir de peso', 'presencial', 5],
-  ['Graciela Funes', 'Caminata', 'Tengo hipotiroidismo y quiero bajar de peso', 'presencial', 9],
-  ['Diego Arce', 'Ciclismo', 'Soy de Neuquén, solo puedo atenderme online', 'online', 14],
-  ['Milagros Sosa', 'Hockey', 'Juego en primera y me canso en el segundo tiempo', 'presencial', 20],
-  ['Lucas Benítez', 'Fútbol', 'Quiero mejorar mi alimentación en la semana de partido', 'presencial', 23],
-  ['Carla Ibáñez', 'Natación', 'Entreno doble turno y no llego con energía', 'presencial', 26],
-  ['Pedro Gauna', 'Crossfit', 'Quiero ganar masa muscular', 'presencial', 31],
-  ['Brenda Ortiz', 'Running', 'Busco plan basado en plantas para correr', 'online', 38],
-  ['Héctor Molina', 'Pádel', 'Tengo hipertensión y juego tres veces por semana', 'presencial', 47],
-  ['Daniela Rey', 'Triatlón', 'Primer triatlón olímpico en marzo', 'presencial', 55],
+// Solicitudes abiertas: [nombre, deporte, mensaje, prestación, modalidad, franja, horas desde que llegó]
+// Las de más de 24 h se ven como Vencida (estado derivado).
+const REQUEST_OPEN = [
+  ['Ana Quiroga', 'Running', 'Preparo mi primera maratón y quiero llegar bien', 'deportiva', 'presencial', 'ultima', 3],
+  ['Rodrigo Paz', 'Rugby', 'Estoy en pretemporada y necesito subir de peso', 'deportiva', 'presencial', 'tarde', 7],
+  ['Diego Arce', 'Ciclismo', 'Soy de Neuquén, solo puedo atenderme online', 'online', 'online', 'manana', 12],
+  ['Milagros Sosa', 'Hockey', 'Juego en primera y me canso en el segundo tiempo', 'antropometria', 'presencial', 'sabado', 20],
+  ['Graciela Funes', 'Caminata', 'Tengo hipotiroidismo y quiero bajar de peso', 'clinica', 'presencial', 'manana', 27],
+  ['Pedro Gauna', 'Crossfit', 'Quiero ganar masa muscular', 'deportiva', 'presencial', 'ultima', 36],
+  ['Daniela Rey', 'Triatlón', 'Primer triatlón olímpico en marzo', 'deportiva', 'presencial', 'tarde', 52],
 ]
 
 /**
@@ -147,7 +145,8 @@ export function buildSeed(anchorMs) {
     id: `pac-${pad(i + 1)}`,
     userId: userId || null,
     name,
-    phone: `+54 9 11 5550-${pad(10 + i * 3, 4)}`,
+    phone: `11${pad(55500010 + i * 3, 8)}`, // 10 dígitos
+    level: kind === 'cli' ? 'recreativo' : ['competitivo', 'recreativo', 'alto'][i % 3],
     email: userId ? userById[userId].email : null,
     birthYear: 1984 + Math.floor(rnd() * 20),
     sport,
@@ -355,21 +354,24 @@ export function buildSeed(anchorMs) {
   }
 
   /* ── Solicitudes ── */
-  const requests = REQUEST_NEW.map(([name, sport, message, modality, hoursAgo], k) => ({
-    id: `sol-${pad(k + 1, 3)}`, name, phone: `+54 9 11 5551-${pad(200 + k * 7, 4)}`, email: null, sport, objective: message, modality, message,
+  // 12 solicitudes en todos los estados: 4 Nueva, 3 Vencida, 2 Contactada, 2 Agendada, 1 Descartada.
+  const requests = REQUEST_OPEN.map(([name, sport, message, serviceLine, modality, timeSlot, hoursAgo], k) => ({
+    id: `sol-${pad(k + 1, 3)}`, name, phone: `11${pad(55510200 + k * 7, 8)}`, email: null, sport, serviceLine, timeSlot, objective: message, modality, message,
     createdAt: at(anchorMs - hoursAgo * HOUR - k * 7 * MIN), status: 'Nueva', respondedAt: null, respondedBy: null, patientId: null, discardReason: null, contactNote: null, rev: 1,
   }))
   const answered = [
-    [tomas, 'Agendada', 3, 4], [patients[1], 'Agendada', 3, 30], [patients[2], 'Agendada', 3, 6], [patients[3], 'Agendada', 3, 26],
-    [null, 'Contactada', 6, 3, 'Martín Vera', 'Pádel'], [null, 'Descartada', 9, 2, 'Esteban Gil', 'Fisicoculturismo'],
-    [null, 'Contactada', 12, 28, 'Noelia Paz', 'Running'], [null, 'Descartada', 15, 5, 'Rocío Lima', 'Natación'],
+    [tomas, 'Agendada', 3, 4, null, null, 'deportiva', 'tarde'],
+    [patients[1], 'Agendada', 3, 30, null, null, 'deportiva', 'ultima'],
+    [null, 'Contactada', 2, 3, 'Martín Vera', 'Pádel', 'deportiva', 'manana'],
+    [null, 'Contactada', 4, 28, 'Noelia Paz', 'Running', 'online', 'ultima'],
+    [null, 'Descartada', 9, 2, 'Esteban Gil', 'Fisicoculturismo', 'deportiva', 'sabado'],
   ]
-  answered.forEach(([p, status, daysBefore, responseHours, altName, altSport], k) => {
+  answered.forEach(([p, status, daysBefore, responseHours, altName, altSport, serviceLine, timeSlot], k) => {
     const firstAppt = p ? appointments.find((a) => a.patientId === p.id) : null
     const created = firstAppt ? new Date(firstAppt.bookedAt).getTime() - daysBefore * DAY : anchorMs - daysBefore * DAY - 5 * HOUR
     requests.push({
-      id: `sol-${pad(12 + k, 3)}`, name: p ? p.name : altName, phone: p ? p.phone : `+54 9 11 5552-${pad(300 + k * 11, 4)}`, email: null,
-      sport: p ? p.sport : altSport, objective: p ? p.objective : 'Consulta general', modality: p?.onlineOnly ? 'online' : 'presencial',
+      id: `sol-${pad(8 + k, 3)}`, name: p ? p.name : altName, phone: p ? p.phone : `11${pad(55520300 + k * 11, 8)}`, email: null,
+      sport: p ? p.sport : altSport, serviceLine, timeSlot, objective: p ? p.objective : 'Consulta general', modality: serviceLine === 'online' ? 'online' : 'presencial',
       message: p ? p.objective : 'Quiero información sobre la primera consulta',
       createdAt: at(created), status, respondedAt: at(created + responseHours * HOUR), respondedBy: 'u-rec',
       patientId: p ? p.id : null, discardReason: status === 'Descartada' ? 'Busca un servicio que el consultorio no ofrece' : null,
@@ -379,11 +381,11 @@ export function buildSeed(anchorMs) {
 
   /* ── Accesos: interconsultas y registro de aperturas ── */
   const shares = [
-    { id: 'sh-001', patientId: 'pac-09', fromProfessionalId: 'pro-1', toProfessionalId: 'pro-2', reason: 'Interconsulta: alimentación basada en plantas', createdAt: at(anchorMs - 3 * DAY), expiresAt: at(anchorMs + 4 * DAY), revokedAt: null, createdBy: 'u-pro1' },
+    { id: 'sh-001', patientId: 'pac-09', fromProfessionalId: 'pro-1', toProfessionalId: 'pro-2', reason: 'Interconsulta: alimentación basada en plantas', createdAt: at(anchorMs - 5 * DAY), expiresAt: at(anchorMs + 2 * DAY), revokedAt: null, createdBy: 'u-pro1' }, // vence en 2 días
     { id: 'sh-002', patientId: 'pac-12', fromProfessionalId: 'pro-2', toProfessionalId: 'pro-1', reason: 'Interconsulta: periodización en running', createdAt: at(anchorMs - 20 * DAY), expiresAt: at(anchorMs - 13 * DAY), revokedAt: null, createdBy: 'u-pro2' },
   ]
   const accessLog = [
-    { id: 'acc-001', patientId: 'pac-09', userId: 'u-pro2', at: at(anchorMs - 2 * DAY), via: 'interconsulta', shareId: 'sh-001' },
+    { id: 'acc-001', patientId: 'pac-09', userId: 'u-pro2', at: at(anchorMs - 4 * DAY), via: 'interconsulta', shareId: 'sh-001' },
     { id: 'acc-002', patientId: 'pac-12', userId: 'u-pro1', at: at(anchorMs - 18 * DAY), via: 'interconsulta', shareId: 'sh-002' },
     { id: 'acc-003', patientId: 'pac-01', userId: 'u-pro1', at: at(anchorMs - 7 * DAY), via: 'asignado', shareId: null },
   ]
@@ -391,11 +393,11 @@ export function buildSeed(anchorMs) {
   /* ── Comandos de antecedentes (5 aplicados + 1 rechazado) y sus eventos ── */
   const c0 = new Date(appointments.find((a) => a.patientId === tomas.id).bookedAt).getTime() - DAY
   const tomasSteps = [
-    ['patient.create', { name: tomas.name, phone: '+54 9 11 5550-0000' }, null, { name: tomas.name, phone: '+54 9 11 5550-0000' }, 'Alta del paciente desde la solicitud sol-012'],
+    ['patient.create', { name: tomas.name, phone: '1155500000' }, null, { name: tomas.name, phone: '1155500000' }, 'Alta del paciente desde la solicitud sol-008'],
     ['patient.update', { sport: 'Rugby', objective: tomas.objective }, { sport: null, objective: null }, { sport: 'Rugby', objective: tomas.objective }, 'Deporte y objetivo cargados'],
     ['patient.set_season', { season: 'pretemporada' }, { season: null }, { season: 'pretemporada' }, 'Período de temporada inicial'],
     ['patient.assign', { professionalId: 'pro-1' }, { professionalId: null }, { professionalId: 'pro-1' }, 'Asignado a Lic. Camila Ibarra'],
-    ['patient.update', { phone: tomas.phone }, { phone: '+54 9 11 5550-0000' }, { phone: tomas.phone }, 'Corrección de celular'],
+    ['patient.update', { phone: tomas.phone }, { phone: '1155500000' }, { phone: tomas.phone }, 'Corrección de celular'],
   ]
   const commands = []
   const events = []

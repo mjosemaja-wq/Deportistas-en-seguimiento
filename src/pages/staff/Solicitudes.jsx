@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Alert, Badge, Button, Card, Empty, ErrorBox, Field, Icon, PageTitle, cx } from '../../ui/components.jsx'
 import { useCommand, useCopy, useDb, useNow, useUser } from '../../ui/hooks.js'
 import { freeSlots, listRequests, requestCounts } from '../../db/queries.js'
-import { SEASONS } from '../../engine/catalog.js'
+import { SEASONS, SERVICE_LINES, TIME_SLOTS, LEVELS } from '../../engine/catalog.js'
+import { formatPhone, whatsappLink } from '../../engine/phone.js'
 import { addDays, formatAge, formatDate, formatDateTime, formatDuration, formatTime, startOfDay } from '../../engine/clock.js'
 import { isRequestOverdue, responseTimeMs, priceAt } from '../../engine/rules.js'
 import { formatARS } from '../../engine/money.js'
@@ -48,7 +49,8 @@ export default function Solicitudes() {
                       <span className="font-semibold">{r.name}</span>
                       <Badge status={r.displayStatus}>{r.displayStatus}</Badge>
                     </div>
-                    <p className="mt-1 line-clamp-2 text-sm text-tinta/75">{r.sport} · {r.message}</p>
+                    <p className="mt-1 text-xs font-semibold text-verde">{SERVICE_LINES[r.serviceLine] || 'Consulta'}</p>
+                    <p className="mt-0.5 line-clamp-2 text-sm text-tinta/75">{r.sport} · {r.message}</p>
                     <p className="mt-2 flex flex-wrap items-center gap-x-3 text-xs text-tinta/60">
                       <span>{formatAge(r.createdAt, now)}</span>
                       <span>{r.modality === 'online' ? 'Online' : 'Presencial'}</span>
@@ -89,8 +91,10 @@ function Detail({ req, now, onBack }) {
         <Badge status={req.displayStatus}>{req.displayStatus}</Badge>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-        <div><dt className="text-tinta/60">Celular</dt><dd className="num font-medium">{req.phone}</dd></div>
+        <div><dt className="text-tinta/60">Celular</dt><dd className="num font-medium">{formatPhone(req.phone)}</dd></div>
+        <div><dt className="text-tinta/60">Prestación</dt><dd className="font-medium">{SERVICE_LINES[req.serviceLine] || '—'}</dd></div>
         <div><dt className="text-tinta/60">Modalidad</dt><dd className="font-medium">{req.modality === 'online' ? 'Online' : 'Presencial'}</dd></div>
+        <div><dt className="text-tinta/60">Franja preferida</dt><dd className="font-medium">{TIME_SLOTS[req.timeSlot] || '—'}</dd></div>
         <div><dt className="text-tinta/60">Deporte</dt><dd className="font-medium">{req.sport}</dd></div>
         <div><dt className="text-tinta/60">Respuesta</dt><dd className="font-medium">{rt === null ? 'Sin responder' : <>{formatDuration(rt)} {isRequestOverdue(req, now) && <span className="font-semibold text-rojo">(fuera de plazo)</span>}</>}</dd></div>
       </dl>
@@ -130,16 +134,18 @@ function Detail({ req, now, onBack }) {
 function WhatsAppBox({ req }) {
   const { copied, copy } = useCopy()
   const first = req.name.split(' ')[0]
+  const slot = TIME_SLOTS[req.timeSlot]
   const text = `¡Hola ${first}! Te escribimos de Pulso Nutrición Deportiva por tu consulta sobre ${req.sport.toLowerCase()}. ` +
-    `Para empezar te proponemos una primera consulta de 60 minutos${req.modality === 'online' ? ' por videollamada' : ''}, con historia, mediciones y diseño de tu plan. ¿Qué días y horarios te quedan cómodos?`
-  const wa = `https://wa.me/${req.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`
+    `Para empezar te proponemos una primera consulta de 60 minutos${req.modality === 'online' ? ' por videollamada' : ''}, con historia, mediciones y diseño de tu plan. ` +
+    (slot ? `Tenemos lugar en la franja que elegiste (${slot.toLowerCase()}). ¿Qué día te queda mejor?` : '¿Qué días y horarios te quedan cómodos?')
+  const wa = whatsappLink(req.phone, text)
   return (
     <details className="mt-4 rounded-xl border border-azul/10 p-3">
       <summary className="cursor-pointer text-sm font-semibold text-azul">Texto para responder por WhatsApp</summary>
       <p className="mt-2 rounded-lg bg-niebla p-3 text-sm">{text}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" onClick={() => copy(text)}><Icon name="copy" className="h-4 w-4" />{copied ? 'Copiado' : 'Copiar texto'}</Button>
-        <Button size="sm" variant="secondary" href={wa} target="_blank" rel="noreferrer"><Icon name="whatsapp" className="h-4 w-4" />Abrir WhatsApp</Button>
+        {wa && <Button size="sm" variant="secondary" href={wa} target="_blank" rel="noreferrer"><Icon name="whatsapp" className="h-4 w-4" />Abrir WhatsApp</Button>}
       </div>
       <p className="mt-2 text-xs text-tinta/60">El envío es manual: el sistema no manda mensajes. Después marcá la solicitud como contactada.</p>
     </details>
@@ -170,15 +176,16 @@ function DiscardForm({ req, baseRev, onDone, onRefresh }) {
   )
 }
 
+/** Primera consulta sugerida según la prestación que pidió (un paciente nuevo siempre empieza por la primera). */
 function suggestedService(req) {
-  if (req.modality === 'online') return 's-prim-onl'
-  return /tiroid|diabet|hiperten|sobrepeso|peso/i.test(req.message) && !/subir/i.test(req.message) ? 's-prim-cli' : 's-prim-dep'
+  if (req.modality === 'online' || req.serviceLine === 'online') return 's-prim-onl'
+  return req.serviceLine === 'clinica' ? 's-prim-cli' : 's-prim-dep'
 }
 
 function ConvertForm({ req, baseRev, now, onRefresh }) {
   const db = useDb()
   const cmd = useCommand()
-  const [p, setP] = useState({ name: req.name, phone: req.phone, sport: req.sport, objective: req.message.slice(0, 200), season: '', professionalId: '', onlineOnly: req.modality === 'online', city: '' })
+  const [p, setP] = useState({ name: req.name, phone: req.phone, sport: req.sport, objective: req.message.slice(0, 200), season: '', level: '', professionalId: '', onlineOnly: req.modality === 'online', city: '' })
   const [serviceId, setServiceId] = useState(suggestedService(req))
   const [day, setDay] = useState(null)
   const [start, setStart] = useState(null)
@@ -201,7 +208,7 @@ function ConvertForm({ req, baseRev, now, onRefresh }) {
     e.preventDefault()
     cmd.run({
       type: 'request.convert', entityId: req.id, expectedRev: baseRev,
-      data: { patient: { ...p, season: p.season || null }, appointment: start ? { serviceId, start: new Date(start).toISOString(), videoLink } : null },
+      data: { patient: { ...p, season: p.season || null, level: p.level || null }, appointment: start ? { serviceId, start: new Date(start).toISOString(), videoLink } : null },
     })
   }
 
@@ -226,7 +233,15 @@ function ConvertForm({ req, baseRev, now, onRefresh }) {
             </select>
           )}</Field>
         </div>
-        <Field label="Objetivo" error={err.objective}>{(a) => <input {...a} className="input" value={p.objective} onChange={set('objective')} />}</Field>
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+          <Field label="Objetivo" error={err.objective}>{(a) => <input {...a} className="input" value={p.objective} onChange={set('objective')} />}</Field>
+          <Field label="Nivel" error={err.level}>{(a) => (
+            <select {...a} className="input" value={p.level} onChange={set('level')}>
+              <option value="">Sin definir</option>
+              {Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          )}</Field>
+        </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-verde" checked={p.onlineOnly} onChange={set('onlineOnly')} /> Se atiende solo online (vive en otra provincia)</label>
       </fieldset>
 
